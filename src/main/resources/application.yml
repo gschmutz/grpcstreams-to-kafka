@@ -1,0 +1,29 @@
+spring:
+  application:
+    name: grpcstreams-to-kafka
+  grpc:
+    server:
+      port: 9090
+
+ingest:
+  # Per-stream bound on un-acked messages (ADR 0005).
+  max-in-flight: 1000
+  # How long a graceful shutdown waits for pending Acks before closing streams.
+  drain-timeout: 15s
+  # Message type (Protobuf full name) -> Kafka topic (ADR 0003). Clients never choose the topic.
+  topics:
+    "[ingest.SampleEvent]": ingest-events
+  kafka:
+    bootstrap-servers: localhost:9092,localhost:9093,localhost:9094
+    schema-registry-url: http://localhost:8081
+    # Tunable only. acks=all and idempotence are always forced on.
+    producer:
+      "[linger.ms]": 5
+      "[batch.size]": 65536
+      "[compression.type]": lz4
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus

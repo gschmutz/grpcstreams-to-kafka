@@ -1,0 +1,16 @@
+syntax = "proto3";
+
+package ingest;
+
+import "ingest/options.proto";
+
+option java_multiple_files = true;
+option java_package = "com.github.gschmutz.ingest.proto";
+
+// Placeholder message type. Add one message per Kafka topic and map it in
+// ingest.topics (application.yml) and in infra/scripts/jikkou/topics-spec.yml.
+message SampleEvent {
+  string device_id = 1 [(ingest.kafka_key) = true];
+  int64 event_time_ms = 2;
+  string payload = 3;
+}

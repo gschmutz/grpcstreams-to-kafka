@@ -1,0 +1,61 @@
+package com.github.gschmutz.ingest;
+
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.google.protobuf.Message;
+import io.confluent.kafka.serializers.protobuf.KafkaProtobufSerializer;
+import org.apache.kafka.clients.producer.Callback;
+import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.Producer;
+import org.apache.kafka.clients.producer.ProducerConfig;
+import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.header.Header;
+import org.apache.kafka.common.header.internals.RecordHeader;
+import org.apache.kafka.common.serialization.StringSerializer;
+import org.springframework.beans.factory.DisposableBean;
+import org.springframework.stereotype.Component;
+
+/**
+ * One producer shared by all streams so batching works across them (Q7). Durability settings are forced on
+ * and cannot be overridden by configuration.
+ */
+@Component
+public class KafkaPublisher implements DisposableBean {
+
+    public static final String MESSAGE_ID_HEADER = "message-id";
+
+    private final Producer<String, Message> producer;
+
+    public KafkaPublisher(IngestProperties properties) {
+        Map<String, Object> config = new HashMap<>(properties.kafka().producer());
+        config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, properties.kafka().bootstrapServers());
+        config.put("schema.registry.url", properties.kafka().schemaRegistryUrl());
+        config.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
+        config.put(ProducerConfig.VALUE_SERIALIZER_CLASS_CONFIG, KafkaProtobufSerializer.class);
+        // Durability: not tunable (ADR 0001).
+        config.put(ProducerConfig.ACKS_CONFIG, "all");
+        config.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
+        this.producer = new KafkaProducer<>(config);
+    }
+
+    /**
+     * Sends asynchronously; the callback runs on the producer I/O thread once Kafka confirms or gives up.
+     * Throws if the record cannot even be handed to the producer (for example serialization failure).
+     */
+    public void send(String topic, String key, Message value, String messageId, Callback callback) {
+        List<Header> headers = List.of(new RecordHeader(MESSAGE_ID_HEADER, messageId.getBytes(StandardCharsets.UTF_8)));
+        producer.send(new ProducerRecord<>(topic, null, null, key, value, headers), callback);
+    }
+
+    public void flush() {
+        producer.flush();
+    }
+
+    @Override
+    public void destroy() {
+        producer.close();
+    }
+}

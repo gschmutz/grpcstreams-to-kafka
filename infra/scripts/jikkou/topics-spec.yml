@@ -1,0 +1,15 @@
+---
+apiVersion: "kafka.jikkou.io/v1beta2"
+kind: "KafkaTopicList"
+items:
+  # Placeholder topic for the Ingest Service; add one topic per message type (see design Q4).
+  # replication 3 + min.insync.replicas 2 matches the producer's acks=all durability.
+  - metadata:
+      name: "ingest-events"
+    spec:
+      partitions: 3
+      replicas: 3
+      configs:
+        min.insync.replicas: 2
+        cleanup.policy: "delete"
+        retention.ms: 604800000

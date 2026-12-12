@@ -1,0 +1,8 @@
+target/
+.idea/
+*.iml
+.DS_Store
+infra/container-volume/
+infra/data-transfer/
+infra/artefacts/
+infra/.env-password

@@ -1,0 +1,37 @@
+syntax = "proto3";
+
+package ingest;
+
+import "ingest/events.proto";
+
+option java_multiple_files = true;
+option java_package = "com.github.gschmutz.ingest.proto";
+
+service IngestService {
+  // Bidirectional stream (ADR 0001): the client streams messages, the server streams one Ack per message.
+  rpc Ingest(stream IngestRequest) returns (stream IngestAck);
+}
+
+message IngestRequest {
+  // Client-generated, unique per message; correlates the Ack and is forwarded as a Kafka header (ADR 0004).
+  string message_id = 1;
+  oneof payload {
+    SampleEvent sample_event = 2;
+  }
+}
+
+message IngestAck {
+  string message_id = 1;
+  Status status = 2;
+  string error = 3;
+  // Set when status is OK.
+  int32 partition = 4;
+  int64 offset = 5;
+
+  enum Status {
+    STATUS_UNSPECIFIED = 0;
+    OK = 1;
+    INVALID_REQUEST = 2;
+    KAFKA_ERROR = 3;
+  }
+}
