@@ -1,4 +1,4 @@
-package com.github.gschmutz.ingest;
+package com.github.gschmutz.ingest.loadtest;
 
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
