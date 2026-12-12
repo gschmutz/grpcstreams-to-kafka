@@ -24,7 +24,23 @@ java -jar ingest-service/target/ingest-service-0.1.0-SNAPSHOT.jar        # gRPC 
 Tests: `mvn test` runs the unit tests; `mvn verify` also runs the integration tests (`*IT`) against Testcontainers
 Kafka and Schema Registry (Docker required).
 
-Smoke test against a running service: `java -jar ingest-loadtest/target/ingest-loadtest-0.1.0-SNAPSHOT.jar [host:port] [count]`.
+## Load test
+
+Needs the stack and the service running. The Load client finds the ceiling with one closed-loop stage, then runs
+open-loop stages at fixed rates and reports the sustainable rate (every message acked OK, p99 Ack latency within
+`--p99-limit-ms`). With `--bootstrap-servers` it reads the topic back and checks that every OK-acked message id is
+stored exactly once. One JSON file per run goes to `loadtest-results/` (git-ignored).
+
+```sh
+mvn package -DskipTests
+java -jar ingest-loadtest/target/ingest-loadtest-0.1.0-SNAPSHOT.jar \
+  --streams 16 --payload-bytes 1024 --bootstrap-servers localhost:9092
+# quick run:   --warmup 2s --measure 5s --ceiling-measure 5s
+# fixed rates: --rates 20000,40000,80000        all options: --help
+```
+
+Results depend on the machine: the service, the client and the 3-broker stack share one laptop here, so compare runs
+with each other, not with a production capacity.
 
 ## Adding a message type
 

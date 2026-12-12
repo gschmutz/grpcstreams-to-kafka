@@ -14,7 +14,7 @@
   <description>Load client: drives the Ingest Service over gRPC streams and measures Acks. No Spring, no Kafka producer.</description>
 
   <properties>
-    <main.class>com.github.gschmutz.ingest.loadtest.IngestSmokeClient</main.class>
+    <main.class>com.github.gschmutz.ingest.loadtest.LoadClient</main.class>
   </properties>
 
   <dependencies>
@@ -25,6 +25,26 @@
     <dependency>
       <groupId>io.grpc</groupId>
       <artifactId>grpc-netty-shaded</artifactId>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>info.picocli</groupId>
+      <artifactId>picocli</artifactId>
+      <version>4.7.7</version>
+    </dependency>
+    <dependency>
+      <groupId>org.hdrhistogram</groupId>
+      <artifactId>HdrHistogram</artifactId>
+      <version>2.2.2</version>
+    </dependency>
+    <!-- Only a consumer, for the loss check after a run (no producer). -->
+    <dependency>
+      <groupId>org.apache.kafka</groupId>
+      <artifactId>kafka-clients</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.slf4j</groupId>
+      <artifactId>slf4j-nop</artifactId>
       <scope>runtime</scope>
     </dependency>
   </dependencies>
