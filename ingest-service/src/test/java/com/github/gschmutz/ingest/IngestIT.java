@@ -19,6 +19,8 @@ import io.grpc.ManagedChannelBuilder;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -29,6 +31,9 @@ class IngestIT {
 
     private static final int PORT = TestInfra.freePort();
     private static ManagedChannel channel;
+
+    @Autowired
+    MeterRegistry meters;
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
@@ -74,6 +79,23 @@ class IngestIT {
             assertThat(record.key()).startsWith("device-");
         }
         assertThat(subjects()).contains("ingest-events-value");
+    }
+
+    @Test
+    void producerBatchingMetricsAreExposed() throws Exception {
+        var stream = new TestStream(channel);
+        for (int i = 0; i < 200; i++) {
+            stream.send("metrics-" + UUID.randomUUID(), "device-" + (i % 5), "x");
+        }
+        stream.halfClose();
+        stream.await(200);
+        stream.closed.get(10, TimeUnit.SECONDS);
+
+        // Micrometer's Kafka binder publishes the producer's own metrics, which show how well records are batched.
+        assertThat(meters.find("kafka.producer.batch.size.avg").gauge()).isNotNull();
+        assertThat(meters.find("kafka.producer.records.per.request.avg").gauge()).isNotNull();
+        assertThat(meters.find("kafka.producer.compression.rate.avg").gauge()).isNotNull();
+        assertThat(meters.find("kafka.producer.batch.size.avg").gauge().value()).isGreaterThan(0);
     }
 
     @Test

@@ -46,6 +46,14 @@ they mean are in [docs/load-test-results.md](docs/load-test-results.md).
 Results depend on the machine: the service, the client and the 3-broker stack share one laptop here, so compare runs
 with each other, not with a production capacity.
 
+## Producer metrics
+
+The Kafka producer's metrics are bound to Micrometer and exposed on the actuator port, for example the real batch sizes behind a load test:
+
+```bash
+curl -s localhost:8080/actuator/prometheus | grep -E 'kafka_producer_(batch_size_avg|records_per_request_avg|compression_rate_avg)'
+```
+
 ## Adding a message type
 
 1. Add the message to `ingest-proto/src/main/proto/ingest/events.proto` (mark the Kafka key field with `[(ingest.kafka_key) = true]`)

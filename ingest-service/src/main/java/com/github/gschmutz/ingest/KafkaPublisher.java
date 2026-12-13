@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Map;
 
 import com.google.protobuf.Message;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.binder.kafka.KafkaClientMetrics;
 import io.confluent.kafka.serializers.protobuf.KafkaProtobufSerializer;
 import org.apache.kafka.clients.producer.Callback;
 import org.apache.kafka.clients.producer.KafkaProducer;
@@ -28,8 +30,9 @@ public class KafkaPublisher implements DisposableBean {
     public static final String MESSAGE_ID_HEADER = "message-id";
 
     private final Producer<String, Message> producer;
+    private final KafkaClientMetrics producerMetrics;
 
-    public KafkaPublisher(IngestProperties properties) {
+    public KafkaPublisher(IngestProperties properties, MeterRegistry meters) {
         Map<String, Object> config = new HashMap<>(properties.kafka().producer());
         config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, properties.kafka().bootstrapServers());
         config.put("schema.registry.url", properties.kafka().schemaRegistryUrl());
@@ -39,6 +42,10 @@ public class KafkaPublisher implements DisposableBean {
         config.put(ProducerConfig.ACKS_CONFIG, "all");
         config.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);
         this.producer = new KafkaProducer<>(config);
+        // The producer's own metrics (batch-size-avg, records-per-request-avg, compression-rate-avg,
+        // request-latency-avg, record-queue-time-avg, ...) as kafka.producer.* meters, so batching can be observed.
+        this.producerMetrics = new KafkaClientMetrics(producer);
+        this.producerMetrics.bindTo(meters);
     }
 
     /**
@@ -56,6 +63,7 @@ public class KafkaPublisher implements DisposableBean {
 
     @Override
     public void destroy() {
+        producerMetrics.close();
         producer.close();
     }
 }
