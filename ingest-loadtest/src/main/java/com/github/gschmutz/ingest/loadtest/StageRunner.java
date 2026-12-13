@@ -35,17 +35,32 @@ final class StageRunner {
     private final SampleEvent[] events;
     private final String runId;
 
-    StageRunner(List<ManagedChannel> channels, int streams, int window, int payloadBytes, int keys, String runId) {
+    StageRunner(List<ManagedChannel> channels, int streams, int window, int payloadBytes, int keys, String runId,
+            boolean compressiblePayload) {
         this.channels = channels;
         this.streams = streams;
         this.window = window;
         this.runId = runId;
-        String payload = "x".repeat(payloadBytes);
         this.events = new SampleEvent[keys];
+        var random = new java.util.Random(42);
+        String repeated = "x".repeat(payloadBytes);
         for (int i = 0; i < keys; i++) {
+            // Random text per key, so compression cannot collapse it (the payload field is a UTF-8 string).
+            String payload = compressiblePayload ? repeated : randomText(random, payloadBytes);
             events[i] = SampleEvent.newBuilder().setDeviceId("device-" + i).setEventTimeMs(0).setPayload(payload)
                     .build();
         }
+    }
+
+    private static final String ALPHABET =
+            "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789+/";
+
+    private static String randomText(java.util.Random random, int length) {
+        var text = new StringBuilder(length);
+        for (int i = 0; i < length; i++) {
+            text.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
+        }
+        return text.toString();
     }
 
     StageResult run(StageSpec spec) throws InterruptedException {

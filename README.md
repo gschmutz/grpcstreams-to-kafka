@@ -39,6 +39,10 @@ java -jar ingest-loadtest/target/ingest-loadtest-0.1.0-SNAPSHOT.jar \
 # fixed rates: --rates 20000,40000,80000        all options: --help
 ```
 
+After the ramp the client bisects between the highest passing and the lowest failing rate (`--refine-steps`, default 3).
+The payload is random text per key; `--compressible-payload` repeats one character instead. Notable results and what
+they mean are in [docs/load-test-results.md](docs/load-test-results.md).
+
 Results depend on the machine: the service, the client and the 3-broker stack share one laptop here, so compare runs
 with each other, not with a production capacity.
 

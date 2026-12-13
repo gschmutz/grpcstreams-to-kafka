@@ -12,4 +12,6 @@ items:
       configs:
         min.insync.replicas: 2
         cleanup.policy: "delete"
-        retention.ms: 604800000
+        # 2 hours: load tests write tens of GB per run. A smaller segment size lets retention delete old data.
+        retention.ms: 7200000
+        segment.bytes: 134217728

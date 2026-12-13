@@ -43,6 +43,24 @@ public class LoadClient implements Callable<Integer> {
             description = "Distinct Kafka keys to spread over partitions (default: ${DEFAULT-VALUE})")
     int keys;
 
+    @Option(names = "--compressible-payload",
+            description = "Use the same repeated character as payload (compresses to almost nothing). Default: "
+                    + "random text per key")
+    boolean compressiblePayload;
+
+    @Option(names = "--fractions", split = ",", defaultValue = "0.25,0.5,0.75,0.9,1.0,1.15",
+            description = "Open-loop stages as fractions of the ceiling (default: ${DEFAULT-VALUE})")
+    List<Double> fractions;
+
+    @Option(names = "--refine-steps", defaultValue = "3",
+            description = "After the ramp, bisect between the highest passing and the lowest failing rate this "
+                    + "many times (default: ${DEFAULT-VALUE})")
+    int refineSteps;
+
+    @Option(names = "--cooldown", defaultValue = "5s", converter = DurationConverter.class,
+            description = "Pause before each open-loop stage (default: ${DEFAULT-VALUE})")
+    Duration cooldown;
+
     @Option(names = "--rates", split = ",",
             description = "Total messages/s of each open-loop stage, comma separated. Default: fractions of the "
                     + "ceiling found by the closed-loop stage")
@@ -108,7 +126,7 @@ public class LoadClient implements Callable<Integer> {
         for (int i = 0; i < connections; i++) {
             channels.add(ManagedChannelBuilder.forTarget(target).usePlaintext().build());
         }
-        var runner = new StageRunner(channels, streams, window, payloadBytes, keys, runId);
+        var runner = new StageRunner(channels, streams, window, payloadBytes, keys, runId, compressiblePayload);
         List<StageResult> results = new ArrayList<>();
         int number = 0;
         try {
@@ -120,19 +138,33 @@ public class LoadClient implements Callable<Integer> {
                 System.out.println(ResultWriter.console(ceiling, limitMicros));
                 if (stageRates == null || stageRates.isEmpty()) {
                     int max = (int) ceiling.ackRatePerSecond();
-                    stageRates = List.of(max / 4, max / 2, max * 3 / 4, max * 9 / 10, max);
+                    stageRates = fractions.stream().map(f -> (int) (max * f)).toList();
                 }
             }
             Integer sustainable = null;
+            Integer lowestFailure = null;
             for (int rate : stageRates) {
-                var result = runner.run(new StageSpec(number++, StageSpec.Mode.OPEN, rate, warmup, measure));
-                results.add(result);
-                System.out.println(ResultWriter.console(result, limitMicros));
-                result.errorSamples().forEach(e -> System.out.println("    " + e));
+                var result = runOpenStage(runner, number++, rate, results, limitMicros);
                 if (result.passed(limitMicros)) {
                     sustainable = Math.max(sustainable == null ? 0 : sustainable, rate);
-                } else if (!continueAfterFailure) {
-                    break;
+                } else {
+                    lowestFailure = lowestFailure == null ? rate : Math.min(lowestFailure, rate);
+                    if (!continueAfterFailure) {
+                        break;
+                    }
+                }
+            }
+            // Refinement: bisect between the highest pass and the lowest failure above it.
+            int low = sustainable == null ? 0 : sustainable;
+            Integer high = lowestFailure != null && lowestFailure > low ? lowestFailure : null;
+            for (int i = 0; i < refineSteps && high != null && high - low > 200; i++) {
+                int mid = (low + high) / 2;
+                var result = runOpenStage(runner, number++, mid, results, limitMicros);
+                if (result.passed(limitMicros)) {
+                    low = mid;
+                    sustainable = mid;
+                } else {
+                    high = mid;
                 }
             }
 
@@ -160,12 +192,25 @@ public class LoadClient implements Callable<Integer> {
         }
     }
 
+    private StageResult runOpenStage(StageRunner runner, int number, int rate, List<StageResult> results,
+            long limitMicros) throws InterruptedException {
+        Thread.sleep(cooldown.toMillis());
+        var result = runner.run(new StageSpec(number, StageSpec.Mode.OPEN, rate, warmup, measure));
+        results.add(result);
+        System.out.println(ResultWriter.console(result, limitMicros));
+        result.errorSamples().forEach(e -> System.out.println("    " + e));
+        return result;
+    }
+
     private Map<String, Object> config() {
         var config = new LinkedHashMap<String, Object>();
         config.put("target", target);
         config.put("streams", streams);
         config.put("connections", connections);
         config.put("payloadBytes", payloadBytes);
+        config.put("payloadKind", compressiblePayload ? "compressible (repeated character)" : "random text");
+        config.put("refineSteps", refineSteps);
+        config.put("cooldownSeconds", cooldown.toSeconds());
         config.put("keys", keys);
         config.put("warmupSeconds", warmup.toSeconds());
         config.put("measureSeconds", measure.toSeconds());
