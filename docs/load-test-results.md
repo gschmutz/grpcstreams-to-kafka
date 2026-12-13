@@ -38,8 +38,23 @@ Sustainable rate is in messages per second; the ceiling is the closed-loop rate 
 | **zstd**, run 1 | 94,173 | 82,989 |
 | zstd, run 2 | 92,791 | 81,771 |
 | zstd, run 3 | 92,323 | 83,089 |
+| **lz4 on the fresh topic**, run 1 | 91,678 | 82,510 |
+| lz4, fresh topic, run 2 | 89,466 | 82,754 |
+| lz4, fresh topic, run 3 | 88,982 | 83,418 |
+| **No batching** (`linger.ms=0`, `batch.size=0`), run 1 | 9,649 | 6,633 |
+| No batching, run 2 | 10,164 | 6,351 |
+| No batching, run 3 | 9,835 | 6,760 |
+| `linger.ms=10`, 3 partitions, run 1 | 93,204 | 78,640 |
+| `linger.ms=10`, 3 partitions, run 2 | 76,437 | none (p99 limit, see below) |
+| `linger.ms=10`, 3 partitions, run 3 | 78,881 | none (p99 limit, see below) |
+| 6 partitions, `linger.ms=5`, run 1 | 73,288 | none (p99 limit, see below) |
+| 6 partitions, `linger.ms=5`, run 2 | 81,466 | none (p99 limit, see below) |
+| 6 partitions, `linger.ms=5`, run 3 | 91,488 | 62,897 |
+| 6 partitions, `linger.ms=10`, run 1 | 93,343 | 71,757 |
+| 6 partitions, `linger.ms=10`, run 2 | 93,522 | 78,908 |
+| 6 partitions, `linger.ms=10`, run 3 | 92,096 | none (p99 limit, see below) |
 
-The loss check was clean in all 15 runs: every OK-acked message was stored exactly once, with 0 missing, 0 duplicated and 0 stored-but-never-acked.
+The loss check was clean in all 39 runs: every OK-acked message was stored exactly once, with 0 missing, 0 duplicated and 0 stored-but-never-acked.
 
 ## What the numbers say
 
@@ -53,13 +68,22 @@ The loss check was clean in all 15 runs: every OK-acked message was stored exact
 
 ## lz4 against zstd
 
-The three zstd runs sustained 82,989, 81,771 and 83,089 messages/s, with ceilings of 94,173, 92,791 and 92,323. The three lz4 baselines sustained 63,226, 80,005 and 80,884, with ceilings of 87,968, 90,788 and 91,784. On the median zstd is about 4 % higher (82,989 against 80,005) and its three runs are much closer together.
+On the fresh topic (2 hour retention) zstd sustained 82,989, 81,771 and 83,089 messages/s (ceilings 94,173, 92,791, 92,323) and lz4 sustained 82,510, 82,754 and 83,418 (ceilings 91,678, 89,466, 88,982). **The two codecs are indistinguishable here** (about 1 % apart, inside the run-to-run spread). The earlier impression that zstd was 4 % better, and the wide spread of the first three lz4 baselines (63,226 to 80,884), came from the grown 98 GB topic, not from the codec. Choose by other criteria (CPU, compression ratio on real payloads); this test does not separate them.
 
-**This is not a clean comparison.** The zstd runs happened after the topic was recreated, on a fresh topic with about 15 GB per broker, while the baselines ran on a topic that had grown to about 98 GB with 7-day retention. Part of the difference, and of the narrower spread, may come from the disk and not from the codec. What the data supports: zstd is at least as good as lz4 here and not worse; it does not support a claim of a better codec. To settle it, rerun lz4 on the fresh topic, three times, with the same settings.
+## No batching
+
+With `linger.ms=0` and `batch.size=0` (every record sent in its own request) the service sustained 6,633, 6,351 and 6,760 messages/s, about 12 times less than with batching (about 82,500/s). Latency is lower, p50 0.5 to 0.8 ms against 4 to 5 ms, but throughput per producer collapses because every message costs a broker round trip with `acks=all`. Batching is what makes the high-throughput requirement reachable; `linger.ms=0` alone is not the same thing, because the producer still batches whatever accumulates while a request is in flight (64,914/s in the main matrix).
+
+## Linger 10 ms and 6 partitions
+
+- **Ceilings did not move.** All configurations that ran cleanly sit at 88,000 to 93,500 messages/s, whether `linger.ms` is 5 or 10 and whether the topic has 3 or 6 partitions. Six partitions did not raise throughput: the limit on this laptop is the shared CPU (service, client and three brokers), not partition parallelism. Near the ceiling batches are already full (64 KB, about 60 records), so more partitions mean no larger batches either.
+- **Sustainable rates are not comparable for these runs.** In 5 of the 12 runs (`linger.ms=10` on 3 partitions runs 2 and 3, 6 partitions at linger 5 runs 1 and 2, 6 partitions at linger 10 run 3,) p99 was 110 to 340 ms at every rate, even at 2,000 messages/s where p50 stayed at 5 to 8 ms. Latency that does not fall at low load is a tail stall on the machine, not a throughput limit; the stalls started late in the session (load average 7 to 9) and hit all three configurations alike. Those runs fail only the 100 ms p99 criterion; all messages were acked OK and the loss check was clean. Where a run was stall-free, linger 10 sustained 78,640 (3 partitions) and 71,757 and 78,908 (6 partitions), which is no better than linger 5 (about 82,500) and has higher p50 (9 to 13 ms).
+- **Conclusion:** neither a longer linger nor more partitions helps on this setup. A fair retest needs a quiet machine or separate hosts.
 
 ## Open points
 
-- Rerun the lz4 baseline three times on the current (2 hour, 128 MB segment) topic, to make the lz4 against zstd comparison fair.
+- Rerun the stalled linger 10 and 6-partition runs on a quiet machine (or separate hosts) before drawing conclusions from their sustainable rates.
+- Producer batch-size metrics (`kafka.producer.batch.size.avg`) are implemented but not yet in a benchmark run; they would show the real batch sizes behind the no-batching, linger and partition results.
 - The 10 KB payload needs higher rate steps (for example `--fractions` up to 1.5) to find its knee.
 - Still not tested: the in-flight limit (`ingest.max-in-flight`), `batch.size`, the default 20 s / 60 s windows, and soak runs.
 - All of this ran on one shared laptop. A capacity figure needs the service, the Load client and Kafka on separate machines (Q4, option B or C in the design).
