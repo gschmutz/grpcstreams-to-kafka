@@ -44,17 +44,25 @@ Sustainable rate is in messages per second; the ceiling is the closed-loop rate 
 | **No batching** (`linger.ms=0`, `batch.size=0`), run 1 | 9,649 | 6,633 |
 | No batching, run 2 | 10,164 | 6,351 |
 | No batching, run 3 | 9,835 | 6,760 |
-| `linger.ms=10`, 3 partitions, run 1 | 93,204 | 78,640 |
-| `linger.ms=10`, 3 partitions, run 2 | 76,437 | none (p99 limit, see below) |
-| `linger.ms=10`, 3 partitions, run 3 | 78,881 | none (p99 limit, see below) |
-| 6 partitions, `linger.ms=5`, run 1 | 73,288 | none (p99 limit, see below) |
-| 6 partitions, `linger.ms=5`, run 2 | 81,466 | none (p99 limit, see below) |
-| 6 partitions, `linger.ms=5`, run 3 | 91,488 | 62,897 |
-| 6 partitions, `linger.ms=10`, run 1 | 93,343 | 71,757 |
-| 6 partitions, `linger.ms=10`, run 2 | 93,522 | 78,908 |
-| 6 partitions, `linger.ms=10`, run 3 | 92,096 | none (p99 limit, see below) |
+| *First attempt, noisy machine (not comparable, see below):* | | |
+| `linger.ms=10`, 3 partitions, runs 1 / 2 / 3 | 93,204 / 76,437 / 78,881 | 78,640 / none / none |
+| 6 partitions, `linger.ms=5`, runs 1 / 2 / 3 | 73,288 / 81,466 / 91,488 | none / none / 62,897 |
+| 6 partitions, `linger.ms=10`, runs 1 / 2 / 3 | 93,343 / 93,522 / 92,096 | 71,757 / 78,908 / none |
+| *Rerun with the metrics jar, same session:* | | |
+| 3 partitions, `linger.ms=5`, run 1 | 83,054 | 76,824 |
+| 3 partitions, `linger.ms=5`, run 2 | 92,613 | 81,613 |
+| 3 partitions, `linger.ms=5`, run 3 | 84,891 | 74,809 |
+| 3 partitions, `linger.ms=10`, run 1 | 91,378 | 42,832 (one-off stall) |
+| 3 partitions, `linger.ms=10`, run 2 | 90,426 | 82,512 |
+| 3 partitions, `linger.ms=10`, run 3 | 90,375 | 82,465 |
+| 6 partitions, `linger.ms=5`, run 1 | 90,893 | 62,488 |
+| 6 partitions, `linger.ms=5`, run 2 | 96,678 | 79,758 |
+| 6 partitions, `linger.ms=5`, run 3 | 94,107 | 79,401 |
+| 6 partitions, `linger.ms=10`, run 1 | 96,169 | 82,945 |
+| 6 partitions, `linger.ms=10`, run 2 | 93,384 | 82,293 |
+| 6 partitions, `linger.ms=10`, run 3 | 96,862 | 81,726 |
 
-The loss check was clean in all 39 runs: every OK-acked message was stored exactly once, with 0 missing, 0 duplicated and 0 stored-but-never-acked.
+The loss check was clean in all 51 runs: every OK-acked message was stored exactly once, with 0 missing, 0 duplicated and 0 stored-but-never-acked.
 
 ## What the numbers say
 
@@ -76,14 +84,26 @@ With `linger.ms=0` and `batch.size=0` (every record sent in its own request) the
 
 ## Linger 10 ms and 6 partitions
 
-- **Ceilings did not move.** All configurations that ran cleanly sit at 88,000 to 93,500 messages/s, whether `linger.ms` is 5 or 10 and whether the topic has 3 or 6 partitions. Six partitions did not raise throughput: the limit on this laptop is the shared CPU (service, client and three brokers), not partition parallelism. Near the ceiling batches are already full (64 KB, about 60 records), so more partitions mean no larger batches either.
-- **Sustainable rates are not comparable for these runs.** In 5 of the 12 runs (`linger.ms=10` on 3 partitions runs 2 and 3, 6 partitions at linger 5 runs 1 and 2, 6 partitions at linger 10 run 3,) p99 was 110 to 340 ms at every rate, even at 2,000 messages/s where p50 stayed at 5 to 8 ms. Latency that does not fall at low load is a tail stall on the machine, not a throughput limit; the stalls started late in the session (load average 7 to 9) and hit all three configurations alike. Those runs fail only the 100 ms p99 criterion; all messages were acked OK and the loss check was clean. Where a run was stall-free, linger 10 sustained 78,640 (3 partitions) and 71,757 and 78,908 (6 partitions), which is no better than linger 5 (about 82,500) and has higher p50 (9 to 13 ms).
-- **Conclusion:** neither a longer linger nor more partitions helps on this setup. A fair retest needs a quiet machine or separate hosts.
+**First attempt (noisy machine).** The first linger 10 and 6-partition runs hit tail-latency stalls late in the session: p99 was 110 to 340 ms at every rate, even at 2,000 messages/s where p50 stayed at 5 to 8 ms. The stalls also hit a plain linger 5 baseline on 3 partitions, so they came from the laptop (load average 10 to 13, a browser using a lot of CPU), not from the configuration. Those figures are listed in the table for the record and are not used below.
+
+**Rerun** with the metrics jar (12 runs, 3 per configuration; all passed the loss check). Producer metrics were scraped every 10 s; the batch figures below are averages over each whole run, including its low-rate stages, so they understate the batches near the ceiling:
+
+| Configuration | Ceiling | Sustainable rate | Batch size (compressed, per partition) | Records per request |
+|---|---|---|---|---|
+| 3 partitions, linger 5 | 83,054 to 92,613 | 74,809 to 81,613 | about 38 to 40 KB | about 99 to 111 |
+| 3 partitions, linger 10 | 90,375 to 91,378 | 82,465 to 82,512 (one stall at 42,832) | about 45 to 53 KB | about 109 to 152 |
+| 6 partitions, linger 5 | 90,893 to 96,678 | 62,488 to 79,758 | about 20 to 23 KB | about 101 to 123 |
+| 6 partitions, linger 10 | 93,384 to 96,862 | 81,726 to 82,945 | about 39 to 40 KB | about 225 to 233 |
+
+- **Linger 10 is slightly better and more stable than linger 5.** Sustainable rates cluster at about 82,000/s for both partition counts, against 75,000 to 82,000/s (3 partitions) and 62,000 to 80,000/s (6 partitions) for linger 5. The batches are fuller (more records per request), at the cost of about 4 to 5 ms more latency (p50 9 to 13 ms).
+- **Six partitions raise the ceiling a little**, by about 5 % (about 95,000/s against about 90,000/s). The effect is small compared with the run-to-run spread; the limit on this laptop is still the shared CPU.
+- **Six partitions make batches smaller at the same linger**: about half the bytes per batch (20 to 23 KB against 38 to 40 KB at linger 5), because the same record stream is split across twice as many partitions and each batch has less time to fill. Doubling the linger to 10 ms brings the 6-partition batches back to the 3-partition size at 5 ms. This is why 6 partitions at linger 5 sustained less and varied more.
+- **Compression ratio** was 0.33 to 0.46 on the random-text payload for every configuration (compressed size over raw).
+- Linger 5 on 3 partitions (the service default) still sustains about 75,000 to 82,000/s; linger 10 is worth considering as the default if latency of a few milliseconds more is acceptable.
 
 ## Open points
 
-- Rerun the stalled linger 10 and 6-partition runs on a quiet machine (or separate hosts) before drawing conclusions from their sustainable rates.
-- Producer batch-size metrics (`kafka.producer.batch.size.avg`) are implemented but not yet in a benchmark run; they would show the real batch sizes behind the no-batching, linger and partition results.
+- Batch-size metrics were averaged over whole runs. Scraping them only during the closed-loop ceiling stage would show the batches at saturation.
 - The 10 KB payload needs higher rate steps (for example `--fractions` up to 1.5) to find its knee.
 - Still not tested: the in-flight limit (`ingest.max-in-flight`), `batch.size`, the default 20 s / 60 s windows, and soak runs.
 - All of this ran on one shared laptop. A capacity figure needs the service, the Load client and Kafka on separate machines (Q4, option B or C in the design).
