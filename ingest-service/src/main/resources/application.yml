@@ -23,6 +23,8 @@ ingest:
       "[compression.type]": lz4
 
 management:
+  server:
+    port: 8080
   endpoints:
     web:
       exposure:
