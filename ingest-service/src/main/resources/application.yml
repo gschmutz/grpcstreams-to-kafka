@@ -12,7 +12,7 @@ ingest:
   drain-timeout: 15s
   # Message type (Protobuf full name) -> Kafka topic (ADR 0003). Clients never choose the topic.
   topics:
-    "[ingest.SampleEvent]": ingest-events
+    "[ceon.asset.v1.DataItem]": ingest-events
   kafka:
     bootstrap-servers: localhost:9092,localhost:9093,localhost:9094
     schema-registry-url: http://localhost:8081

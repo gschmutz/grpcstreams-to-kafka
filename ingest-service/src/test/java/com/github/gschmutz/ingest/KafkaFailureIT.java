@@ -47,9 +47,9 @@ class KafkaFailureIT {
         String tooBig = "too-big-" + UUID.randomUUID();
         String after = "after-" + UUID.randomUUID();
 
-        stream.send(before, "device-1", "small");
-        stream.send(tooBig, "device-1", "x".repeat(20_000));
-        stream.send(after, "device-1", "small");
+        stream.send(before, TestStream.asset(1), "small");
+        stream.send(tooBig, TestStream.asset(1), "x".repeat(20_000));
+        stream.send(after, TestStream.asset(1), "small");
 
         List<IngestAck> acks = stream.await(3);
         assertThat(acks).filteredOn(a -> a.getMessageId().equals(tooBig)).singleElement().satisfies(ack -> {

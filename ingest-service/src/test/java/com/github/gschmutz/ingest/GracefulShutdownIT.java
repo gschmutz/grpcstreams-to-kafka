@@ -32,7 +32,7 @@ class GracefulShutdownIT {
         try {
             var stream = new TestStream(channel);
             for (int i = 0; i < 500; i++) {
-                stream.send("drain-" + UUID.randomUUID(), "device-" + (i % 10), "payload");
+                stream.send("drain-" + UUID.randomUUID(), TestStream.asset(i % 10), "payload");
             }
             // The stream is demonstrably active (first Ack received) when the service is asked to stop.
             stream.await(1);

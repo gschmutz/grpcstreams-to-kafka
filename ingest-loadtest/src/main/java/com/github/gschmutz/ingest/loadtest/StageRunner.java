@@ -14,7 +14,8 @@ import java.util.concurrent.locks.LockSupport;
 import com.github.gschmutz.ingest.proto.IngestAck;
 import com.github.gschmutz.ingest.proto.IngestRequest;
 import com.github.gschmutz.ingest.proto.IngestServiceGrpc;
-import com.github.gschmutz.ingest.proto.SampleEvent;
+import com.ceon.asset.v1.DataItem;
+import com.ceon.asset.v1.Quality;
 import io.grpc.ManagedChannel;
 import io.grpc.stub.ClientCallStreamObserver;
 import io.grpc.stub.ClientResponseObserver;
@@ -32,7 +33,7 @@ final class StageRunner {
     private final List<ManagedChannel> channels;
     private final int streams;
     private final int window;
-    private final SampleEvent[] events;
+    private final DataItem[] events;
     private final String runId;
 
     StageRunner(List<ManagedChannel> channels, int streams, int window, int payloadBytes, int keys, String runId,
@@ -41,14 +42,16 @@ final class StageRunner {
         this.streams = streams;
         this.window = window;
         this.runId = runId;
-        this.events = new SampleEvent[keys];
+        this.events = new DataItem[keys];
         var random = new java.util.Random(42);
         String repeated = "x".repeat(payloadBytes);
         for (int i = 0; i < keys; i++) {
-            // Random text per key, so compression cannot collapse it (the payload field is a UTF-8 string).
+            // Random text per key, so compression cannot collapse it (the value field is a UTF-8 string).
             String payload = compressiblePayload ? repeated : randomText(random, payloadBytes);
-            events[i] = SampleEvent.newBuilder().setDeviceId("device-" + i).setEventTimeMs(0).setPayload(payload)
-                    .build();
+            String asset = java.util.UUID.nameUUIDFromBytes(("asset-" + i).getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                    .toString();
+            events[i] = DataItem.newBuilder().setAssetUuid(asset).setIdx(1).setTimestamp(0).setValue(payload)
+                    .setQuality(Quality.QUALITY_GOOD).setState(1).build();
         }
     }
 
@@ -214,7 +217,7 @@ final class StageRunner {
         private void send(long seq) {
             var request = IngestRequest.newBuilder()
                     .setMessageId(prefix + seq)
-                    .setSampleEvent(events[(int) ((seq + index) % events.length)])
+                    .setDataItem(events[(int) ((seq + index) % events.length)])
                     .build();
             requests.onNext(request);
             sent = seq + 1;

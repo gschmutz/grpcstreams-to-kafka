@@ -112,7 +112,7 @@ class BrokerOutageIT {
 
     private static String send(TestStream stream, int i) {
         String id = UUID.randomUUID().toString();
-        stream.send(id, "device-" + (i % 10), "payload " + i);
+        stream.send(id, TestStream.asset(i % 10), "payload " + i);
         return id;
     }
 }

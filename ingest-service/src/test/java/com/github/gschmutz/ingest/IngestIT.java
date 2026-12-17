@@ -59,7 +59,7 @@ class IngestIT {
         for (int i = 0; i < 100; i++) {
             String id = UUID.randomUUID().toString();
             ids.add(id);
-            stream.send(id, "device-" + (i % 7), "payload " + i);
+            stream.send(id, TestStream.asset(i % 7), "payload " + i);
         }
         stream.halfClose();
 
@@ -76,7 +76,7 @@ class IngestIT {
             var record = records.get(ack.getMessageId());
             assertThat(record.partition()).isEqualTo(ack.getPartition());
             assertThat(record.offset()).isEqualTo(ack.getOffset());
-            assertThat(record.key()).startsWith("device-");
+            assertThat(UUID.fromString(record.key())).isNotNull();
         }
         assertThat(subjects()).contains("ingest-events-value");
     }
@@ -85,7 +85,7 @@ class IngestIT {
     void producerBatchingMetricsAreExposed() throws Exception {
         var stream = new TestStream(channel);
         for (int i = 0; i < 200; i++) {
-            stream.send("metrics-" + UUID.randomUUID(), "device-" + (i % 5), "x");
+            stream.send("metrics-" + UUID.randomUUID(), TestStream.asset(i % 5), "x");
         }
         stream.halfClose();
         stream.await(200);
@@ -103,7 +103,7 @@ class IngestIT {
         var stream = new TestStream(channel);
         int count = 3000;
         for (int i = 0; i < count; i++) {
-            stream.send("bulk-" + UUID.randomUUID(), "device-" + (i % 20), "x");
+            stream.send("bulk-" + UUID.randomUUID(), TestStream.asset(i % 20), "x");
         }
         stream.halfClose();
 
@@ -118,7 +118,7 @@ class IngestIT {
 
         stream.sendRaw(IngestRequest.newBuilder().setMessageId("").build());
         stream.sendRaw(IngestRequest.newBuilder().setMessageId("no-payload").build());
-        stream.send("valid-" + UUID.randomUUID(), "device-1", "ok");
+        stream.send("valid-" + UUID.randomUUID(), TestStream.asset(1), "ok");
 
         List<IngestAck> acks = stream.await(3);
         assertThat(acks).extracting(IngestAck::getStatus).containsExactlyInAnyOrder(

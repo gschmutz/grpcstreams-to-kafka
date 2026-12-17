@@ -1,17 +1,20 @@
 package com.github.gschmutz.ingest;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
+import com.ceon.asset.v1.DataItem;
+import com.ceon.asset.v1.Quality;
 import com.github.gschmutz.ingest.proto.IngestAck;
 import com.github.gschmutz.ingest.proto.IngestRequest;
 import com.github.gschmutz.ingest.proto.IngestServiceGrpc;
-import com.github.gschmutz.ingest.proto.SampleEvent;
 import io.grpc.ManagedChannel;
 import io.grpc.stub.StreamObserver;
 
@@ -27,10 +30,16 @@ final class TestStream implements StreamObserver<IngestAck> {
         this.requests = IngestServiceGrpc.newStub(channel).ingest(this);
     }
 
-    void send(String messageId, String deviceId, String payload) {
+    /** A stable asset UUID for the n-th test asset. */
+    static String asset(int n) {
+        return UUID.nameUUIDFromBytes(("asset-" + n).getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    void send(String messageId, String assetUuid, String value) {
         requests.onNext(IngestRequest.newBuilder().setMessageId(messageId)
-                .setSampleEvent(SampleEvent.newBuilder().setDeviceId(deviceId)
-                        .setEventTimeMs(System.currentTimeMillis()).setPayload(payload))
+                .setDataItem(DataItem.newBuilder().setAssetUuid(assetUuid).setIdx(1)
+                        .setTimestamp(System.currentTimeMillis()).setValue(value).setQuality(Quality.QUALITY_GOOD)
+                        .setState(1))
                 .build());
     }
 
