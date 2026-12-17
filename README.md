@@ -56,7 +56,7 @@ curl -s localhost:8080/actuator/prometheus | grep -E 'kafka_producer_(batch_size
 
 ## Adding a message type
 
-1. Add the message to a new `.proto` file under `ingest-proto/src/main/proto/`, imported by `ingest/ingest.proto` (mark the Kafka key field with `[(ingest.kafka_key) = true]`)
+1. Add the message to a new `.proto` file in `ingest-proto/src/main/proto/ingest/`, imported by `ingest.proto` (mark the Kafka key field with `[(ingest.kafka_key) = true]`)
    and to the `payload` oneof in `ingest.proto`.
 2. Map its full name to a topic in `ingest.topics` (`ingest-service/src/main/resources/application.yml`).
 3. Add the topic to `infra/scripts/jikkou/topics-spec.yml`.

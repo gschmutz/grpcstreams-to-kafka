@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package ingest;
 
-import "ceon/asset/v1/data_item.proto";
+import "ingest/data_item.proto";
 
 option java_multiple_files = true;
 option java_package = "com.github.gschmutz.ingest.proto";
