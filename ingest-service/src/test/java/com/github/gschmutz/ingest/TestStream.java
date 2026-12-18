@@ -11,7 +11,6 @@ import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 import com.ceon.asset.v1.DataItem;
-import com.ceon.asset.v1.Quality;
 import com.github.gschmutz.ingest.proto.IngestAck;
 import com.github.gschmutz.ingest.proto.IngestRequest;
 import com.github.gschmutz.ingest.proto.IngestServiceGrpc;
@@ -38,7 +37,7 @@ final class TestStream implements StreamObserver<IngestAck> {
     void send(String messageId, String assetUuid, String value) {
         requests.onNext(IngestRequest.newBuilder().setMessageId(messageId)
                 .setDataItem(DataItem.newBuilder().setAssetUuid(assetUuid).setIdx(1)
-                        .setTimestamp(System.currentTimeMillis()).setValue(value).setQuality(Quality.QUALITY_GOOD)
+                        .setTimestamp(System.currentTimeMillis()).setValue(value).setQuality(1)
                         .setState(1))
                 .build());
     }

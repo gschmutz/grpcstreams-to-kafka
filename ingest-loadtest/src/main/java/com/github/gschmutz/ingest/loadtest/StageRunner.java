@@ -15,7 +15,6 @@ import com.github.gschmutz.ingest.proto.IngestAck;
 import com.github.gschmutz.ingest.proto.IngestRequest;
 import com.github.gschmutz.ingest.proto.IngestServiceGrpc;
 import com.ceon.asset.v1.DataItem;
-import com.ceon.asset.v1.Quality;
 import io.grpc.ManagedChannel;
 import io.grpc.stub.ClientCallStreamObserver;
 import io.grpc.stub.ClientResponseObserver;
@@ -51,7 +50,7 @@ final class StageRunner {
             String asset = java.util.UUID.nameUUIDFromBytes(("asset-" + i).getBytes(java.nio.charset.StandardCharsets.UTF_8))
                     .toString();
             events[i] = DataItem.newBuilder().setAssetUuid(asset).setIdx(1).setTimestamp(0).setValue(payload)
-                    .setQuality(Quality.QUALITY_GOOD).setState(1).build();
+                    .setQuality(1).setState(1).build();
         }
     }
 

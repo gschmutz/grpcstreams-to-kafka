@@ -7,14 +7,6 @@ import "ingest/options.proto";
 option java_package = "com.ceon.asset.v1";
 option java_multiple_files = true;
 
-// Data quality of a data item.
-enum Quality {
-  QUALITY_UNCERTAIN = 0;  // 0 - Uncertain (also the proto3 default)
-  QUALITY_GOOD      = 1;  // 1 - Good
-  QUALITY_NA        = 2;  // 2 - N/A
-  QUALITY_BAD       = 3;  // 3 - Bad
-}
-
 // A single data item or event reported by an ATU for an asset.
 message DataItem {
   // Unique ID of the asset this data item belongs to (UUID, canonical string form).
@@ -35,7 +27,8 @@ message DataItem {
   // Required in the Bronze layer.
   optional int64 ingestion = 5;
 
-  Quality quality = 6;
+  // Data quality: 0 = Uncertain, 1 = Good, 2 = N/A, 3 = Bad.
+  int32 quality = 6;
 
   // Sensor state (values per the state table in the spec).
   int32 state = 7;
