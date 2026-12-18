@@ -34,9 +34,11 @@ final class StageRunner {
     private final int window;
     private final DataItem[] events;
     private final String runId;
+    private final boolean telemetry;
 
     StageRunner(List<ManagedChannel> channels, int streams, int window, int payloadBytes, int keys, String runId,
-            boolean compressiblePayload) {
+            boolean compressiblePayload, boolean telemetry) {
+        this.telemetry = telemetry;
         this.channels = channels;
         this.streams = streams;
         this.window = window;
@@ -63,6 +65,16 @@ final class StageRunner {
             text.append(ALPHABET.charAt(random.nextInt(ALPHABET.length())));
         }
         return text.toString();
+    }
+
+    /** A telemetry-like item for the asset of {@code template}: a few fields change with every message. */
+    static DataItem telemetryItem(DataItem template) {
+        var random = java.util.concurrent.ThreadLocalRandom.current();
+        long now = System.currentTimeMillis();
+        return DataItem.newBuilder().setAssetUuid(template.getAssetUuid()).setIdx(random.nextInt(1, 1000))
+                .setValue(String.format(java.util.Locale.ROOT, "%.3f", random.nextDouble(0, 100)))
+                .setTimestamp(now - random.nextInt(0, 50)).setIngestion(now + random.nextInt(0, 50))
+                .setQuality(1).setState(1).setCfgId(23).build();
     }
 
     StageResult run(StageSpec spec) throws InterruptedException {
@@ -216,7 +228,8 @@ final class StageRunner {
         private void send(long seq) {
             var request = IngestRequest.newBuilder()
                     .setMessageId(prefix + seq)
-                    .setDataItem(events[(int) ((seq + index) % events.length)])
+                    .setDataItem(telemetry ? telemetryItem(events[(int) ((seq + index) % events.length)])
+                            : events[(int) ((seq + index) % events.length)])
                     .build();
             requests.onNext(request);
             sent = seq + 1;

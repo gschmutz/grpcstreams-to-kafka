@@ -62,7 +62,7 @@ Sustainable rate is in messages per second; the ceiling is the closed-loop rate 
 | 6 partitions, `linger.ms=10`, run 2 | 93,384 | 82,293 |
 | 6 partitions, `linger.ms=10`, run 3 | 96,862 | 81,726 |
 
-The loss check was clean in all 51 runs: every OK-acked message was stored exactly once, with 0 missing, 0 duplicated and 0 stored-but-never-acked.
+The loss check was clean in all 55 runs: every OK-acked message was stored exactly once, with 0 missing, 0 duplicated and 0 stored-but-never-acked.
 
 ## What the numbers say
 
@@ -100,6 +100,24 @@ With `linger.ms=0` and `batch.size=0` (every record sent in its own request) the
 - **Six partitions make batches smaller at the same linger**: about half the bytes per batch (20 to 23 KB against 38 to 40 KB at linger 5), because the same record stream is split across twice as many partitions and each batch has less time to fill. Doubling the linger to 10 ms brings the 6-partition batches back to the 3-partition size at 5 ms. This is why 6 partitions at linger 5 sustained less and varied more.
 - **Compression ratio** was 0.33 to 0.46 on the random-text payload for every configuration (compressed size over raw).
 - Linger 5 on 3 partitions (the service default) still sustains about 75,000 to 82,000/s; linger 10 is worth considering as the default if latency of a few milliseconds more is acceptable.
+
+## DataItem message (`ceon.asset.v1.DataItem`)
+
+The sample message was replaced by `DataItem` (asset UUID as the Kafka key). Two profiles, both on a fresh 3-partition topic with the default settings (4 streams, linger 5 ms, lz4):
+
+- **1 KB value** (the old payload size, now in the `value` field), 3 runs: sustainable 75,972, 83,464 and 83,615 messages/s, ceilings 86,210 to 88,017. The same as the `SampleEvent` baselines (about 82,500/s): the message change did not move throughput.
+- **Telemetry profile** (`--telemetry`), 1 run: a message like a real ATU reading, with `idx`, `value` (a number as text, for example `"22.887"`), `timestamp` and `ingestion` changing per message and `quality=1`, `state=1`, `cfg_id=23`. Ceiling 101,586, **sustainable 81,902 messages/s** (p99 94.8 ms, the 91,426/s stage failed with p99 of 855 ms). The loss check was clean (21.5 million messages). Batches averaged about 6 KB compressed with about 149 records per request and a compression ratio of 0.27.
+
+Sizes of one telemetry message:
+
+| Part | Bytes |
+|---|---|
+| `DataItem` serialized (Protobuf) | 69 |
+| Kafka value (Confluent wire format: magic byte, 4 byte schema id, message index, then the 69 bytes) | 75 |
+| Kafka key (the asset UUID as text) | 36 |
+| Kafka header `message-id` | about 25 |
+
+At the sustainable rate that is only about 6 MB/s of values. With messages this small the limit is the number of messages (the work per message), not the data volume, which is consistent with 100 B and 1 KB payloads sustaining the same rate earlier.
 
 ## Open points
 

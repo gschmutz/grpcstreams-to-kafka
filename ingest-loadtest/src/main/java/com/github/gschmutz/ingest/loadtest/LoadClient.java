@@ -48,6 +48,11 @@ public class LoadClient implements Callable<Integer> {
                     + "random text per key")
     boolean compressiblePayload;
 
+    @Option(names = "--telemetry",
+            description = "Send small telemetry-like data items (numeric value, changing idx, timestamp and ingestion "
+                    + "per message) instead of a payload of --payload-bytes")
+    boolean telemetry;
+
     @Option(names = "--fractions", split = ",", defaultValue = "0.25,0.5,0.75,0.9,1.0,1.15",
             description = "Open-loop stages as fractions of the ceiling (default: ${DEFAULT-VALUE})")
     List<Double> fractions;
@@ -114,8 +119,15 @@ public class LoadClient implements Callable<Integer> {
         }
         String runId = UUID.randomUUID().toString().substring(0, 8);
         long limitMicros = p99LimitMs * 1000;
-        System.out.printf("run %s: %d streams over %d connection(s), %d B payload, target %s%n", runId, streams,
-                connections, payloadBytes, target);
+        System.out.printf("run %s: %d streams over %d connection(s), %s, target %s%n", runId, streams,
+                connections, telemetry ? "telemetry messages" : payloadBytes + " B payload", target);
+
+        if (telemetry) {
+            var sample = StageRunner.telemetryItem(com.ceon.asset.v1.DataItem.newBuilder()
+                    .setAssetUuid(UUID.randomUUID().toString()).build());
+            System.out.printf("telemetry message: %d B serialized DataItem, e.g. %s%n", sample.getSerializedSize(),
+                    sample.toString().replace('\n', ' '));
+        }
 
         LossCheck lossCheck = bootstrapServers == null ? null : new LossCheck(bootstrapServers, topic);
         if (lossCheck != null) {
@@ -126,7 +138,7 @@ public class LoadClient implements Callable<Integer> {
         for (int i = 0; i < connections; i++) {
             channels.add(ManagedChannelBuilder.forTarget(target).usePlaintext().build());
         }
-        var runner = new StageRunner(channels, streams, window, payloadBytes, keys, runId, compressiblePayload);
+        var runner = new StageRunner(channels, streams, window, payloadBytes, keys, runId, compressiblePayload, telemetry);
         List<StageResult> results = new ArrayList<>();
         int number = 0;
         try {
@@ -208,7 +220,8 @@ public class LoadClient implements Callable<Integer> {
         config.put("streams", streams);
         config.put("connections", connections);
         config.put("payloadBytes", payloadBytes);
-        config.put("payloadKind", compressiblePayload ? "compressible (repeated character)" : "random text");
+        config.put("payloadKind", telemetry ? "telemetry (numeric value, varying fields)"
+                : compressiblePayload ? "compressible (repeated character)" : "random text");
         config.put("refineSteps", refineSteps);
         config.put("cooldownSeconds", cooldown.toSeconds());
         config.put("keys", keys);
