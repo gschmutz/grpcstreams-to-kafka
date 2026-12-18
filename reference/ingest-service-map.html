@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Ingest Service map</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body>
+<h1>Ingest Service map</h1>
+<p class="sub">From <a href="../lessons/0002-life-of-one-message.html">Lesson 2</a>. Code: <code>ingest-service/src/main/java/com/github/gschmutz/ingest/</code></p>
+
+<h2>Path of one message</h2>
+<ol>
+<li><code>ingest()</code>: once per stream; manual flow control; <code>request(maxInFlight)</code>.</li>
+<li><code>onNext</code>: validate id, payload, topic. Bad input gives an <code>INVALID_REQUEST</code> Ack (stream stays open).</li>
+<li><code>TopicRouter</code>: topic from <code>ingest.topics</code>, key from the <code>kafka_key</code> field.</li>
+<li><code>KafkaPublisher.send</code>: async, shared producer, <code>message-id</code> header.</li>
+<li>Producer callback: Ack <code>OK</code> (partition, offset) or <code>KAFKA_ERROR</code>.</li>
+<li><code>completed</code>: write Ack, in-flight minus one, <code>request(1)</code>.</li>
+</ol>
+
+<h2>Invariants</h2>
+<ul>
+<li>Exactly one Ack per message, and only after Kafka confirmed or failed it (ADR 0001).</li>
+<li>Un-acked messages per stream never exceed <code>max-in-flight</code> (ADR 0005).</li>
+<li><code>acks=all</code> and idempotence are forced; only batching and compression are configurable.</li>
+<li>Clients never choose topic or key (ADR 0003). Duplicates are possible; <code>message-id</code> lets consumers dedupe (ADR 0004).</li>
+</ul>
+
+<h2>Shutdown</h2>
+<p><code>drain()</code> on <code>ContextClosedEvent</code>: set <code>draining</code>, wait up to <code>drain-timeout</code> for in-flight to reach 0, flush the producer, close each stream with <code>UNAVAILABLE</code> so clients reconnect and resend un-acked messages.</p>
+
+<h2>Config keys</h2>
+<table>
+<tr><td><code>ingest.max-in-flight</code></td><td>credits per stream (default 1000)</td></tr>
+<tr><td><code>ingest.drain-timeout</code></td><td>shutdown wait (default 15s)</td></tr>
+<tr><td><code>ingest.topics</code></td><td>proto full name to topic</td></tr>
+<tr><td><code>ingest.kafka.producer.*</code></td><td>linger.ms, batch.size, compression.type</td></tr>
+</table>
+</body></html>

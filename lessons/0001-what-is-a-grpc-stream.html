@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lesson 1: What is a gRPC stream?</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body>
+<h1>What is a gRPC stream?</h1>
+<p class="sub">Lesson 1 · about 10 minutes · mission: build and own the Ingest Service</p>
+
+<p class="win"><strong>By the end you can</strong> read the one line in <code>ingest.proto</code> that defines the whole Ingest Service, and say what travels on the wire and in which direction.</p>
+
+<h2>1. A stream is one call that stays open</h2>
+<p>A normal (unary) RPC is one request and one response. A <em>streaming</em> RPC is still <strong>one call</strong>, but it stays open and carries <strong>many messages</strong>. gRPC has four shapes, depending on where you write <code>stream</code> <a href="https://grpc.io/docs/what-is-grpc/core-concepts/">[core concepts]</a>:</p>
+<pre>rpc Unary(Req)                 returns (Resp);
+rpc ServerStream(Req)          returns (stream Resp);
+rpc ClientStream(stream Req)   returns (Resp);
+rpc Bidi(stream Req)           returns (stream Resp);</pre>
+<p>Our service uses the last shape. From <code>src/main/proto/ingest/ingest.proto</code>:</p>
+<pre>rpc Ingest(stream IngestRequest) returns (stream IngestAck);</pre>
+<p>That is ADR&nbsp;0001: the client streams messages, the server streams back one <strong>Ack</strong> per message.</p>
+
+<h2>2. Two independent lanes</h2>
+<p>In a bidirectional stream the two directions are <strong>independent</strong>: either side may read and write in any order. Order is preserved <em>within</em> each direction, but nothing ties request&nbsp;N to response&nbsp;N <a href="https://grpc.io/docs/what-is-grpc/core-concepts/">[core concepts]</a>.</p>
+
+<figure>
+<svg viewBox="0 0 620 250" width="100%" role="img" aria-label="Bidirectional stream between client and Ingest Service">
+ <style>text{font:13px Georgia,serif}.m{font:12px ui-monospace,Menlo,monospace}</style>
+ <rect x="10" y="10" width="110" height="230" fill="#f3f3ea" stroke="#999"/><text x="65" y="32" text-anchor="middle">Client</text>
+ <rect x="500" y="10" width="110" height="230" fill="#f3f3ea" stroke="#999"/><text x="555" y="32" text-anchor="middle">Ingest Service</text>
+ <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0L8,4L0,8z" fill="#0b5cad"/></marker></defs>
+ <g stroke="#0b5cad" fill="none" marker-end="url(#a)">
+  <line x1="120" y1="60" x2="498" y2="60"/><line x1="120" y1="90" x2="498" y2="90"/><line x1="120" y1="120" x2="498" y2="120"/>
+  <line x1="498" y1="160" x2="122" y2="160"/><line x1="498" y1="190" x2="122" y2="190"/>
+ </g>
+ <text class="m" x="310" y="54" text-anchor="middle">HEADERS (method, content-type)</text>
+ <text class="m" x="310" y="84" text-anchor="middle">DATA: IngestRequest m-1</text>
+ <text class="m" x="310" y="114" text-anchor="middle">DATA: IngestRequest m-2</text>
+ <text class="m" x="310" y="154" text-anchor="middle">DATA: IngestAck m-2 (OK)</text>
+ <text class="m" x="310" y="184" text-anchor="middle">DATA: IngestAck m-1 (OK)</text>
+ <text x="310" y="225" text-anchor="middle" fill="#666">Acks may come back in a different order than requests.</text>
+</svg>
+<figcaption>Illustrative sketch. Acks here follow Kafka callbacks, so order can differ (see ADR 0001 and quiz 2).</figcaption>
+</figure>
+
+<h2>3. What is physically sent</h2>
+<p>gRPC rides on HTTP/2. One call = one HTTP/2 stream. The spec says <a href="https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md">[gRPC over HTTP/2]</a>:</p>
+<ul>
+<li>The client opens with <strong>headers</strong> (path <code>/ingest.IngestService/Ingest</code>, <code>content-type: application/grpc</code>, optional <code>grpc-timeout</code>).</li>
+<li>Each message is a <strong>length-prefixed</strong> blob (1 byte compressed flag, 4 bytes length, then the Protobuf bytes) inside <strong>DATA frames</strong>.</li>
+<li>The client ends its side with END_STREAM (a "half-close"). The server ends the call with <strong>trailers</strong> carrying <code>grpc-status</code>, even when OK.</li>
+</ul>
+<p class="note">Two different "statuses" exist in this project: the call-level <code>grpc-status</code> in the trailers (the stream ended), and our own per-message <code>IngestAck.Status</code> (one message succeeded or failed). ADR design Q6 keeps the stream open on a Kafka error and reports it in the Ack.</p>
+
+<h2>4. Writing is not sending</h2>
+<p>When you write to a stream, the message has only been <em>handed to the framework</em>, which buffers it and may make you wait if the receiver is slow <a href="https://grpc.io/docs/guides/flow-control/">[flow control]</a>. This is the seed of ADR&nbsp;0005 (backpressure), which is the next lesson.</p>
+
+<h2>Check yourself (retrieval practice)</h2>
+<div class="q" data-answer="1" data-why="One call, one HTTP/2 stream, many messages in each direction.">
+ <p><strong>1.</strong> What does one client call to <code>Ingest</code> open?</p>
+ <button>A new HTTP connection for every single message sent</button>
+ <button>One long-lived call carrying many messages in each direction</button>
+ <button>A single request followed by exactly one response back</button>
+</div>
+<div class="q" data-answer="2" data-why="Acks are sent from Kafka producer callbacks, which can finish out of order across partitions, so the message id correlates them.">
+ <p><strong>2.</strong> Why does every <code>IngestAck</code> carry a <code>message_id</code>?</p>
+ <button>gRPC sometimes reorders messages inside a single stream</button>
+ <button>HTTP/2 drops messages unless each carries a unique id</button>
+ <button>Kafka callbacks finish out of order, so Acks may too</button>
+</div>
+<div class="q" data-answer="0" data-why="A write only hands the message to gRPC. Only the Ack tells you Kafka accepted it.">
+ <p><strong>3.</strong> The client's stream write returns. What is guaranteed?</p>
+ <button>It was handed to gRPC, not necessarily sent yet</button>
+ <button>The server has already read and processed that message</button>
+ <button>Kafka has durably stored it and confirmed the write</button>
+</div>
+
+<h2>Read or watch next</h2>
+<p><strong>Primary source:</strong> <a href="https://grpc.io/docs/what-is-grpc/core-concepts/">gRPC core concepts</a> (the "RPC life cycle" section, 10 minutes). Quick reference: <a href="../reference/grpc-streams-cheatsheet.html">gRPC streams cheat sheet</a>. Up next: backpressure and manual flow control (ADR 0005).</p>
+
+<footer>Stuck or curious? Ask your teacher (the agent) any follow-up question: "show me this in our code", "why not unary?", "quiz me again". Terms follow the project <code>GLOSSARY.md</code>.</footer>
+<script src="../assets/quiz.js"></script>
+</body></html>

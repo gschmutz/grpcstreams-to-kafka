@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lesson 3: Backpressure in gRPC streams</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body>
+<h1>Backpressure in gRPC streams</h1>
+<p class="sub">Lesson 3 · about 15 minutes · builds on <a href="0002-life-of-one-message.html">Lesson 2</a></p>
+
+<p class="win"><strong>By the end you can</strong> name the three layers of backpressure between a client and Kafka, say which side is responsible at each layer, and predict what happens when Kafka slows down.</p>
+
+<h2>1. The problem</h2>
+<p>A client can produce faster than Kafka can confirm. The surplus has to go somewhere. There are only three choices: <strong>buffer</strong> it (memory grows), <strong>drop</strong> it (data loss), or make the sender <strong>wait</strong>. Backpressure is the third choice. ADR&nbsp;0005 picked it because the other two break "no message loss" or risk running out of heap.</p>
+
+<h2>2. Three layers, one idea: credit</h2>
+<p>At every layer the receiver tells the sender how much more it is willing to take, and the sender must stay within that.</p>
+<table>
+<tr><th>Layer</th><th>Unit of credit</th><th>Who grants it</th></tr>
+<tr><td><strong>HTTP/2 window</strong></td><td>bytes (initial 65,535 per stream and per connection)</td><td>Receiver, with <code>WINDOW_UPDATE</code> frames <a href="https://www.rfc-editor.org/rfc/rfc9113.html#name-flow-control">[RFC 9113 §5.2]</a></td></tr>
+<tr><td><strong>gRPC reading</strong></td><td>messages: <code>request(n)</code></td><td>Receiving application, <a href="https://github.com/grpc/grpc-java/blob/master/stub/src/main/java/io/grpc/stub/ServerCallStreamObserver.java">on <code>ServerCallStreamObserver</code></a></td></tr>
+<tr><td><strong>Our Ack window</strong></td><td>un-acked messages: <code>max-in-flight</code></td><td>Ingest Service, returning credit when an Ack is sent (<a href="0002-life-of-one-message.html">Lesson 2</a>)</td></tr>
+</table>
+<p>gRPC ties the first two together: as the receiving side <em>reads</em> data, an acknowledgement goes back to the sender so it may send more, and a write call can simply wait when the sender is going too fast <a href="https://grpc.io/docs/guides/flow-control/">[flow control guide]</a>. If the application stops calling <code>request()</code>, it stops reading, the windows stop being replenished, and the client is slowed all the way back. Our service uses that on purpose: it only calls <code>request(1)</code> after an Ack, so Kafka's speed becomes the client's speed.</p>
+
+<h2>3. The sender has a job too</h2>
+<p>On the sending side a write does not mean "sent": it hands the message to gRPC to buffer <a href="https://grpc.io/docs/guides/flow-control/">[guide]</a>. <code>isReady()</code> says whether sending more is advisable, and the Javadoc is blunt that it is a suggestion: ignoring it "may result in excessive buffering" <a href="https://github.com/grpc/grpc-java/blob/master/stub/src/main/java/io/grpc/stub/CallStreamObserver.java">[CallStreamObserver]</a>. The grpc-java reference client therefore writes inside <code>while (requestStream.isReady())</code> and resumes from <code>setOnReadyHandler</code> <a href="https://github.com/grpc/grpc-java/blob/master/examples/src/main/java/io/grpc/examples/manualflowcontrol/ManualFlowControlClient.java">[example]</a>.</p>
+<p class="note">Design risk already noted in this repo: a naive client that ignores readiness can pile messages into its own buffers or block (see <code>docs/grpc-to-kafka-design.md</code>, Q5). The server protects itself; it cannot make a careless client careful.</p>
+<p><strong>Deadlock warning.</strong> If both sides use synchronous reads or manual flow control and both write a lot without reading, both can stall <a href="https://grpc.io/docs/guides/flow-control/">[guide]</a>. In our service the Ack path is the "read" that keeps credit flowing, so keep Ack writes and client Ack reads running independently of the send loop.</p>
+
+<h2>4. Try it</h2>
+<p>The client offers 50 messages per tick. Drag Kafka's speed below that, then flip to "No limit" and compare. This is a simplified model, not a measurement.</p>
+<div class="bpsim"></div>
+<p><strong>Notice:</strong> with the limit, in-flight stays pinned at <code>max-in-flight</code> and the client is blocked part of the time. Throughput equals Kafka's speed either way. The limit does not make Kafka faster; it decides <em>where the waiting happens</em>: in the client (cheap, safe) rather than in the service heap (dangerous). The load-test notes show the same shape: past saturation "the service queues instead of dropping, so latency grows and no message is lost" and latency is measured from the intended send time so client-side queueing counts <a href="../docs/load-test-results.md">[load-test-results]</a>.</p>
+
+<h2>Check yourself</h2>
+<div class="q" data-answer="2" data-why="Credit-based flow control: the receiver advertises how much it will accept and the sender must respect it.">
+ <p><strong>1.</strong> Who sets how fast a sender may send in gRPC flow control?</p>
+ <button>The sender, by choosing a fixed outgoing rate limit</button>
+ <button>The network, by dropping packets whenever it is full</button>
+ <button>The receiver, by granting credit as it reads data</button>
+</div>
+<div class="q" data-answer="0" data-why="request(1) is in completed(), after the Ack is written. Credit comes back on Ack, not on read.">
+ <p><strong>2.</strong> In <code>IngestGrpcService</code>, when is <code>request(1)</code> called?</p>
+ <button>After an Ack was written for a finished message</button>
+ <button>As soon as onNext begins handling any new message</button>
+ <button>Once per second from a separate scheduled timer thread</button>
+</div>
+<div class="q" data-answer="1" data-why="isReady() false means pause; the onReady handler fires when sending is advisable again.">
+ <p><strong>3.</strong> A client sees <code>isReady()</code> return false. Best action?</p>
+ <button>Keep calling onNext and let gRPC buffer everything</button>
+ <button>Pause writing until the onReady handler fires again</button>
+ <button>Close the stream and immediately open a new one</button>
+</div>
+
+<h2>Read next</h2>
+<p><strong>Primary source:</strong> <a href="https://grpc.io/docs/guides/flow-control/">gRPC Flow Control guide</a> (3 minutes), then the <a href="https://github.com/grpc/grpc-java/blob/master/examples/src/main/java/io/grpc/examples/manualflowcontrol/ManualFlowControlClient.java">ManualFlowControlClient</a> example. Reference: <a href="../reference/backpressure-cheatsheet.html">backpressure cheat sheet</a>. Good follow-up: open <code>ingest-loadtest/.../LoadClient.java</code> and check whether it honours <code>isReady()</code>, or tune <code>max-in-flight</code> (listed as untested in the load-test notes).</p>
+
+<footer>Questions? Ask your teacher (the agent): "why not request(10) at a time?", "does LoadClient honour isReady?", "what limits throughput besides max-in-flight?". Terms follow <code>GLOSSARY.md</code>. Previous: <a href="0001-what-is-a-grpc-stream.html">Lesson 1</a>.</footer>
+<script src="../assets/backpressure-sim.js"></script><script src="../assets/quiz.js"></script>
+</body></html>
