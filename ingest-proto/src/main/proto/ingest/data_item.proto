@@ -33,9 +33,6 @@ message DataItem {
   // Sensor state (values per the state table in the spec).
   int32 state = 7;
 
-  // Only present in raw ATU items; no longer used.
-  optional int32 resln = 8 [deprecated = true];
-
   // ID of the ATU configuration stored in Couchbase (used for reference data calculation).
   optional int32 cfg_id = 9;
 }
