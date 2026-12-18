@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Backpressure cheat sheet</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body>
+<h1>Backpressure cheat sheet</h1>
+<p class="sub">From <a href="../lessons/0003-backpressure-in-grpc-streams.html">Lesson 3</a>. Sources: <a href="https://grpc.io/docs/guides/flow-control/">gRPC flow control</a>, <a href="https://www.rfc-editor.org/rfc/rfc9113.html#name-flow-control">RFC 9113 §5.2</a>.</p>
+<h2>Surplus goes one of three places</h2>
+<p>Buffer (heap grows) · Drop (loss) · <strong>Wait</strong> (backpressure, our choice, ADR 0005).</p>
+<h2>Layers</h2>
+<table>
+<tr><td>HTTP/2</td><td>byte windows via WINDOW_UPDATE, initial 65,535</td></tr>
+<tr><td>gRPC receiver</td><td><code>disableAutoInboundFlowControl()</code> then <code>request(n)</code></td></tr>
+<tr><td>gRPC sender</td><td><code>isReady()</code>, <code>setOnReadyHandler</code>; ignoring it means buffering</td></tr>
+<tr><td>Ingest Service</td><td><code>request(maxInFlight)</code> at start, <code>request(1)</code> per Ack</td></tr>
+</table>
+<h2>Rules</h2>
+<ul>
+<li>Credit returns on Ack, so un-acked per stream is at most <code>max-in-flight</code>.</li>
+<li>Throughput is set by Kafka; the limit only decides where waiting happens.</li>
+<li>Client pattern: <code>while (isReady()) send</code>, resume in the onReady handler.</li>
+<li>Deadlock: both sides writing heavily without reading.</li>
+</ul>
+</body></html>

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>gRPC streams cheat sheet</title><link rel="stylesheet" href="../assets/style.css"></head>
+<body>
+<h1>gRPC streams cheat sheet</h1>
+<p class="sub">Compressed from <a href="../lessons/0001-what-is-a-grpc-stream.html">Lesson 1</a>. Sources: <a href="https://grpc.io/docs/what-is-grpc/core-concepts/">core concepts</a>, <a href="https://github.com/grpc/grpc/blob/master/doc/PROTOCOL-HTTP2.md">gRPC over HTTP/2</a>, <a href="https://grpc.io/docs/guides/flow-control/">flow control</a>.</p>
+
+<h2>Four RPC shapes</h2>
+<pre>rpc Unary(Req)               returns (Resp);
+rpc ServerStream(Req)        returns (stream Resp);
+rpc ClientStream(stream Req) returns (Resp);
+rpc Bidi(stream Req)         returns (stream Resp);   // Ingest Service</pre>
+
+<h2>Rules to remember</h2>
+<ul>
+<li>One stream = one call = one HTTP/2 stream. It stays open for many messages.</li>
+<li>Bidi: the two directions are independent; order is kept per direction only.</li>
+<li>Wire: HEADERS, then length-prefixed messages in DATA frames, then trailers with <code>grpc-status</code>.</li>
+<li>Client half-close = END_STREAM on its side. Server finishes with trailers.</li>
+<li>Client and server judge success independently; cancellation does not roll back work.</li>
+<li>A write means "handed to gRPC", not "delivered". Slow receivers make writes wait (flow control).</li>
+<li>Deadlock risk: both sides doing only writes (or manual flow control without reads).</li>
+</ul>
+
+<h2>Two kinds of status</h2>
+<table>
+<tr><td><code>grpc-status</code> (trailers)</td><td>The whole call ended: OK, UNAVAILABLE, DEADLINE_EXCEEDED, ...</td></tr>
+<tr><td><code>IngestAck.Status</code></td><td>One message: OK, INVALID_REQUEST, KAFKA_ERROR. Stream stays open.</td></tr>
+</table>
+
+<h2>Project terms</h2>
+<p><strong>Ingest Service</strong>, <strong>Ack</strong>, <strong>Message id</strong>: see <code>GLOSSARY.md</code>.</p>
+</body></html>

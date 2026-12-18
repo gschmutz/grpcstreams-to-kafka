@@ -1,0 +1,1 @@
+- Learner prefers lessons tied to the repo's actual files (ingest.proto, ADRs). Use the project GLOSSARY.md terms: Ingest Service, Ack, Message id.

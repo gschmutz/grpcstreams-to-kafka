@@ -1,0 +1,35 @@
+:root{--ink:#1c1c1c;--muted:#666;--accent:#0b5cad;--bg:#fffff8;--rule:#ddd;--ok:#1a7f37;--bad:#b42318}
+*{box-sizing:border-box}
+body{font:18px/1.6 Georgia,"Times New Roman",serif;color:var(--ink);background:var(--bg);max-width:42rem;margin:3rem auto;padding:0 1.2rem}
+h1{font-size:2rem;line-height:1.2;margin:0 0 .3rem}
+h2{font-size:1.25rem;margin-top:2.2rem;border-bottom:1px solid var(--rule);padding-bottom:.2rem}
+.sub{color:var(--muted);font-style:italic;margin-bottom:2rem}
+a{color:var(--accent)}
+code,pre{font:15px/1.5 ui-monospace,Menlo,monospace;background:#f3f3ea;border-radius:3px}
+code{padding:.05rem .25rem}pre{padding:.8rem 1rem;overflow:auto}
+.note{border-left:3px solid var(--accent);padding:.2rem 1rem;color:#333;background:#f4f8fc}
+.win{border:1px solid var(--ok);padding:.6rem 1rem;border-radius:4px}
+figure{margin:1.5rem 0}figcaption{font-size:.85rem;color:var(--muted)}
+.q{margin:1.5rem 0;padding:1rem;border:1px solid var(--rule);border-radius:4px}
+.q button{display:block;width:100%;text-align:left;font:inherit;margin:.35rem 0;padding:.5rem .7rem;border:1px solid var(--rule);background:#fff;border-radius:4px;cursor:pointer}
+.q button:hover{border-color:var(--accent)}
+.q button.right{border-color:var(--ok);background:#e9f7ee}.q button.wrong{border-color:var(--bad);background:#fdecea}
+.q .fb{margin-top:.5rem;font-size:.95rem;min-height:1.2em}
+footer{margin-top:3rem;font-size:.9rem;color:var(--muted);border-top:1px solid var(--rule);padding-top:1rem}
+@media print{body{margin:0;font-size:12pt}.q button{border:1px solid #999}}
+/* stepper component (assets/stepper.js) */
+.stepper{margin:1.5rem 0;border:1px solid var(--rule);border-radius:4px;padding:1rem;background:#fff}
+.stepper pre{margin:0 0 1rem}.stepper pre span{display:block;padding:0 .3rem;opacity:.45}
+.stepper pre span.on{opacity:1;background:#fff3c4}
+.stepper .desc{min-height:5.5rem}.stepper .ctl button{font:inherit;padding:.3rem .9rem;margin-right:.5rem;border:1px solid var(--accent);background:#fff;color:var(--accent);border-radius:4px;cursor:pointer}
+.stepper .ctl span{color:var(--muted);font-size:.9rem}
+table{border-collapse:collapse;width:100%;font-size:.95rem}td,th{border-bottom:1px solid var(--rule);padding:.35rem .5rem;text-align:left;vertical-align:top}
+/* backpressure simulator (assets/backpressure-sim.js) */
+.bpsim{margin:1.5rem 0;border:1px solid var(--rule);border-radius:4px;padding:1rem;background:#fff;font-size:.95rem}
+.bpsim label{display:block;margin:.3rem 0}.bpsim input[type=range]{width:60%;vertical-align:middle}
+.bpsim .bar{position:relative;height:22px;background:#eee;border-radius:3px;margin:.3rem 0 .8rem;overflow:hidden}
+.bpsim .fill{height:100%;background:var(--accent);width:0}.bpsim .fill.hot{background:var(--bad)}
+.bpsim .mark{position:absolute;top:0;bottom:0;width:2px;background:#000}
+.bpsim .out{font:14px ui-monospace,Menlo,monospace;line-height:1.6}
+.bpsim .mode button{font:inherit;margin-right:.4rem;padding:.25rem .7rem;border:1px solid var(--accent);background:#fff;color:var(--accent);border-radius:4px;cursor:pointer}
+.bpsim .mode button.sel{background:var(--accent);color:#fff}
