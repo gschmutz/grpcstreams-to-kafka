@@ -58,9 +58,14 @@ class AtuProxyIT {
     }
 
     private AtuProxyProperties properties(int port) {
+        return properties(port, 1000, Map.of());
+    }
+
+    private AtuProxyProperties properties(int port, int maxInFlight, Map<String, String> consumerSettings) {
         return new AtuProxyProperties(
-                new AtuProxyProperties.Source("src", KAFKA.getBootstrapServers(), sourceTopic, group, Map.of()),
-                new AtuProxyProperties.Target("localhost:" + port, 1000, Duration.ofMillis(50),
+                new AtuProxyProperties.Source("src", KAFKA.getBootstrapServers(), sourceTopic, group,
+                        consumerSettings),
+                new AtuProxyProperties.Target("localhost:" + port, maxInFlight, Duration.ofMillis(50),
                         Duration.ofMillis(500)),
                 new AtuProxyProperties.DeadLetter(KAFKA.getBootstrapServers(), dlqTopic, Map.of()),
                 Duration.ofMillis(100), Duration.ofSeconds(5), Duration.ofMinutes(2));
@@ -269,6 +274,28 @@ class AtuProxyIT {
             var all = server.receivedIds();
             int firstResend = all.lastIndexOf(ids.get(3));
             assertThat(all.subList(firstResend, firstResend + 7)).containsExactlyElementsOf(ids.subList(3, 10));
+        }
+    }
+
+    /**
+     * A full stream pauses its partition and resumes it as Acks arrive. If the resume only happened every poll
+     * timeout (100 ms), a stream would be capped at its in-flight limit per 100 ms: with 2 per poll and 2 in flight,
+     * 300 records would need 15 s. The drain test found this as 10,000 messages/s per stream.
+     */
+    @Test
+    void aFullStreamResumesPromptlyWhenAcksFreeSlots() throws Exception {
+        createTopics(1);
+        List<String> values = new ArrayList<>();
+        for (int i = 0; i < 300; i++) {
+            values.add(json(1, i));
+        }
+        produce(values.toArray(String[]::new));
+        try (var server = new FakeIngestServer(); var proxy = new AtuProxy(properties(server.port(), 2,
+                Map.of("max.poll.records", "2")),
+                new SimpleMeterRegistry())) {
+            proxy.start();
+            await().atMost(Duration.ofSeconds(8)).until(() -> server.received.size() >= 300);
+            await().atMost(Duration.ofSeconds(30)).until(this::fullyCommitted);
         }
     }
 

@@ -36,6 +36,9 @@ public final class AtuProxy implements AutoCloseable {
 
     private static final Logger log = LoggerFactory.getLogger(AtuProxy.class);
 
+    private static final Duration IDLE_POLL = Duration.ofMillis(100);
+    private static final Duration PAUSED_POLL = Duration.ofMillis(2);
+
     private final AtuProxyProperties properties;
     private final KafkaConsumer<byte[], byte[]> consumer;
     private final KafkaClientMetrics consumerMetrics;
@@ -108,11 +111,14 @@ public final class AtuProxy implements AutoCloseable {
         try {
             consumer.subscribe(List.of(properties.source().topic()), new RebalanceHandler());
             long nextCommit = System.nanoTime() + properties.commitInterval().toNanos();
+            Duration pollTimeout = IDLE_POLL;
             while (running) {
-                for (ConsumerRecord<byte[], byte[]> record : consumer.poll(Duration.ofMillis(100))) {
+                for (ConsumerRecord<byte[], byte[]> record : consumer.poll(pollTimeout)) {
                     streamFor(new TopicPartition(record.topic(), record.partition())).submit(record);
                 }
-                applyBackpressure();
+                // A paused partition is only resumed here, so while one is paused poll briefly: waiting the full
+                // idle timeout would cap a stream at its in-flight cap per timeout (1000 per 100 ms = 10,000/s).
+                pollTimeout = applyBackpressure() ? PAUSED_POLL : IDLE_POLL;
                 if (System.nanoTime() >= nextCommit) {
                     commit(new HashSet<>(streams.keySet()));
                     nextCommit = System.nanoTime() + properties.commitInterval().toNanos();
@@ -131,8 +137,12 @@ public final class AtuProxy implements AutoCloseable {
                 deadLetters, scheduler, shared));
     }
 
-    /** Stops reading a partition whose stream is full (the per-stream in-flight cap) until Acks free slots. */
-    private void applyBackpressure() {
+    /**
+     * Stops reading a partition whose stream is full (the per-stream in-flight cap) until Acks free slots.
+     *
+     * @return whether any partition is paused afterwards
+     */
+    private boolean applyBackpressure() {
         Set<TopicPartition> paused = consumer.paused();
         List<TopicPartition> toPause = new ArrayList<>();
         List<TopicPartition> toResume = new ArrayList<>();
@@ -151,6 +161,7 @@ public final class AtuProxy implements AutoCloseable {
         if (!toResume.isEmpty()) {
             consumer.resume(toResume);
         }
+        return paused.size() + toPause.size() - toResume.size() > 0;
     }
 
     private void commit(Set<TopicPartition> partitions) {
