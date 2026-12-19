@@ -136,10 +136,25 @@ All four runs stored every one of the 5,000,000 records exactly once (0 missing,
 
 The fixed rate (about 175,000/s) is higher than the telemetry ceiling measured with the direct load client (101,586/s, 4 streams). That suggests the load client itself, which times every message and builds a Protobuf message per send, was part of the limit in the earlier direct tests, and that the ceilings in the sections above are lower bounds for the Asset Hub Proxy. That is a hypothesis; it was not tested separately. It also needs care: the drain ignores latency, so the sustainable rate at a 100 ms p99 limit will be lower than the drain rate.
 
+## ATU Proxy end-to-end latency test
+
+The `atu-latency` command is open loop. A paced producer writes the same JSON messages as the drain test to `atu-data` at a fixed rate (linger 5 ms on the source producer), the ATU Proxy forwards them over its 3 streams, and an observer reads `ingest-events`. Each record carries its source partition and offset in the message id, so the observer looks up the intended send time of that record. The latency is the time from the intended send time (not the actual one, which avoids coordinated omission) to the record being readable in `ingest-events`. Each stage has a 10 s warm-up, a 30 s measured window and a 5 s cool-down; only records sent in the measured window count. A stage passes with p99 at or below 200 ms, at least 95 % of the target rate produced, at least 99.9 % of the measured records arrived, and everything delivered after the stage. Default settings, one laptop.
+
+| Target (msg/s) | Produced/s | p50 ms | p90 ms | p99 ms | p99.9 ms | max ms | Result |
+|---|---|---|---|---|---|---|---|
+| 25,000 | 25,000 | 9.6 | 13.0 | 36.3 | 43.7 | 49.2 | pass |
+| 50,000 | 50,000 | 9.8 | 13.2 | 36.3 | 42.3 | 46.6 | pass |
+| 100,000 | 100,000 | 10.0 | 13.7 | 39.8 | 46.8 | 58.3 | pass |
+| 150,000 | 150,015 | 16.3 | 203.1 | 310.8 | 321.8 | 333.6 | fail |
+
+The loss check over the whole run was clean: 13,000,600 produced, 13,000,600 distinct records arrived, 0 missing, 0 duplicate deliveries, 0 produce failures. The highest sustainable rate end to end is 100,000 messages/s at a 200 ms p99 limit, about 57 % of the drain ceiling (about 175,000/s), as expected for a latency criterion.
+
+Below the knee the latency is flat: p50 about 10 ms, which is mostly the two 5 ms linger waits (source producer and Asset Hub Proxy producer) plus the commit-after-Ack path. At 150,000 msg/s the p90 jumps from 13 ms to 203 ms while the rate is still reached, so a queue builds up and then empties: the pipeline runs close to its ceiling, and the same laptop is also running the producer and the observer. The knee lies between 100,000 and 150,000 msg/s; it was not narrowed down.
+
 ## Open points
 
 - Batch-size metrics were averaged over whole runs. Scraping them only during the closed-loop ceiling stage would show the batches at saturation.
 - The 10 KB payload needs higher rate steps (for example `--fractions` up to 1.5) to find its knee.
-- A steady-rate end-to-end test of the ATU Proxy with latency from the source record to the stored record is not built yet.
+- The end-to-end latency test ran once through the default stages on one shared laptop. The knee between 100,000 and 150,000 msg/s is not narrowed down, and the source producer, ATU Proxy, Asset Hub Proxy, Kafka and the observer all compete for the same CPUs.
 - Still not tested: the in-flight limit (`ingest.max-in-flight`), `batch.size`, the default 20 s / 60 s windows, and soak runs.
 - All of this ran on one shared laptop. A capacity figure needs the service, the Load client and Kafka on separate machines (Q4, option B or C in the design).

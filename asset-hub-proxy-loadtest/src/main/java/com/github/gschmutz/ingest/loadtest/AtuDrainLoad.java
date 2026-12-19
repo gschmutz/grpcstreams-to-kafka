@@ -81,6 +81,8 @@ public class AtuDrainLoad implements Callable<Integer> {
             description = "Where the JSON result is written (default: ${DEFAULT-VALUE})")
     Path resultsDir;
 
+    private AtuChain chain;
+
     private record Sample(double seconds, long done) {
     }
 
@@ -98,13 +100,15 @@ public class AtuDrainLoad implements Callable<Integer> {
                 sourceTopic, group, targetTopic);
 
         try (var admin = Admin.create(Map.<String, Object>of("bootstrap.servers", bootstrapServers))) {
-            Map<TopicPartition, Long> begin = endOffsets(sourceTopic);
+            chain = new AtuChain(bootstrapServers, clusterName, sourceTopic, group, resultsDir, atuProxyJar,
+                    atuProxyArgs);
+            Map<TopicPartition, Long> begin = chain.endOffsets(sourceTopic);
 
             // 1. Pre-fill the Source topic
             long fillStart = System.nanoTime();
             fill();
             double fillSeconds = (System.nanoTime() - fillStart) / 1e9;
-            Map<TopicPartition, Long> end = endOffsets(sourceTopic);
+            Map<TopicPartition, Long> end = chain.endOffsets(sourceTopic);
             long total = 0;
             var ledger = new DrainLedger(clusterName, sourceTopic);
             for (var entry : end.entrySet()) {
@@ -123,12 +127,12 @@ public class AtuDrainLoad implements Callable<Integer> {
             Map<TopicPartition, OffsetAndMetadata> start = new HashMap<>();
             begin.forEach((tp, offset) -> start.put(tp, new OffsetAndMetadata(offset)));
             admin.alterConsumerGroupOffsets(group, start).all().get();
-            Map<TopicPartition, Long> targetStart = endOffsets(targetTopic);
+            Map<TopicPartition, Long> targetStart = chain.endOffsets(targetTopic);
 
             // 3. Drain
             Process proxy = null;
             if (atuProxyJar != null) {
-                proxy = startAtuProxy(runId);
+                proxy = chain.startAtuProxy(runId);
             } else {
                 System.out.printf("%nstart the ATU Proxy now, with --atu.source.group-id=%s --atu.source.cluster-name=%s%n%n",
                         group, clusterName);
@@ -138,7 +142,7 @@ public class AtuDrainLoad implements Callable<Integer> {
                 samples = monitor(admin, begin, end, total);
             } finally {
                 if (proxy != null) {
-                    stop(proxy);
+                    AtuChain.stop(proxy);
                 }
             }
 
@@ -163,10 +167,7 @@ public class AtuDrainLoad implements Callable<Integer> {
     // --- pre-fill -----------------------------------------------------------------------------------------
 
     private void fill() {
-        String[] assets = new String[keys];
-        for (int i = 0; i < keys; i++) {
-            assets[i] = UUID.nameUUIDFromBytes(("asset-" + i).getBytes(StandardCharsets.UTF_8)).toString();
-        }
+        String[] assets = chain.assets(keys);
         Map<String, Object> config = new HashMap<>();
         config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers);
         config.put(ProducerConfig.KEY_SERIALIZER_CLASS_CONFIG, StringSerializer.class);
@@ -180,7 +181,7 @@ public class AtuDrainLoad implements Callable<Integer> {
             var random = ThreadLocalRandom.current();
             for (long i = 0; i < messages; i++) {
                 String asset = assets[random.nextInt(keys)];
-                producer.send(new ProducerRecord<>(sourceTopic, asset, json(asset, random)), (metadata, error) -> {
+                producer.send(new ProducerRecord<>(sourceTopic, asset, AtuChain.json(asset, random)), (metadata, error) -> {
                     if (error != null) {
                         failures.incrementAndGet();
                     }
@@ -194,16 +195,6 @@ public class AtuDrainLoad implements Callable<Integer> {
         if (failures.get() > 0) {
             throw new IllegalStateException(failures.get() + " messages could not be written to " + sourceTopic);
         }
-    }
-
-    /** A telemetry-like message: the numeric value, idx, timestamp and ingestion change per message. */
-    static String json(String asset, ThreadLocalRandom random) {
-        long now = System.currentTimeMillis();
-        int fraction = random.nextInt(1000);
-        return "{\"assetUuid\":\"" + asset + "\",\"idx\":" + random.nextInt(1, 1000) + ",\"value\":"
-                + random.nextInt(100) + "." + (fraction < 10 ? "00" : fraction < 100 ? "0" : "") + fraction
-                + ",\"timestamp\":" + (now - random.nextInt(50)) + ",\"ingestion\":" + (now + random.nextInt(50))
-                + ",\"quality\":1,\"cfgId\":23,\"state\":1}";
     }
 
     // --- drain --------------------------------------------------------------------------------------------
@@ -245,31 +236,11 @@ public class AtuDrainLoad implements Callable<Integer> {
         }
     }
 
-    private Process startAtuProxy(String runId) throws IOException {
-        Files.createDirectories(resultsDir);
-        Path log = resultsDir.resolve("atu-proxy-" + runId + ".log");
-        List<String> command = new ArrayList<>(List.of(
-                Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", atuProxyJar.toString(),
-                "--atu.source.group-id=" + group, "--atu.source.cluster-name=" + clusterName,
-                "--atu.source.topic=" + sourceTopic, "--atu.source.bootstrap-servers=" + bootstrapServers,
-                "--atu.dead-letter.bootstrap-servers=" + bootstrapServers));
-        command.addAll(atuProxyArgs);
-        System.out.println("starting the ATU Proxy: " + String.join(" ", command) + "  (log: " + log + ")");
-        return new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();
-    }
-
-    private static void stop(Process process) throws InterruptedException {
-        process.destroy();
-        if (!process.waitFor(30, TimeUnit.SECONDS)) {
-            process.destroyForcibly();
-        }
-    }
-
     /** Reads what the Asset Hub Proxy added to the target topic since the drain began. Returns records of other origin. */
     private long readTarget(Map<TopicPartition, Long> startOffsets, DrainLedger ledger) {
         long foreign = 0;
-        try (var consumer = consumer()) {
-            List<TopicPartition> partitions = partitions(consumer, targetTopic);
+        try (var consumer = chain.consumer()) {
+            List<TopicPartition> partitions = AtuChain.partitions(consumer, targetTopic);
             consumer.assign(partitions);
             Map<TopicPartition, Long> end = consumer.endOffsets(partitions);
             for (TopicPartition p : partitions) {
@@ -340,27 +311,5 @@ public class AtuDrainLoad implements Callable<Integer> {
 
     private static double round(double value) {
         return Math.round(value * 10) / 10.0;
-    }
-
-    // --- Kafka helpers ------------------------------------------------------------------------------------
-
-    private Map<TopicPartition, Long> endOffsets(String topic) {
-        try (var consumer = consumer()) {
-            return new HashMap<>(consumer.endOffsets(partitions(consumer, topic)));
-        }
-    }
-
-    private static List<TopicPartition> partitions(KafkaConsumer<String, byte[]> consumer, String topic) {
-        return consumer.partitionsFor(topic).stream().map(p -> new TopicPartition(topic, p.partition())).toList();
-    }
-
-    private KafkaConsumer<String, byte[]> consumer() {
-        return new KafkaConsumer<>(Map.of(
-                ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers,
-                ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
-                ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, ByteArrayDeserializer.class,
-                ConsumerConfig.GROUP_ID_CONFIG, "atu-drain-reader-" + System.nanoTime(),
-                ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest",
-                ConsumerConfig.MAX_POLL_RECORDS_CONFIG, 5000));
     }
 }

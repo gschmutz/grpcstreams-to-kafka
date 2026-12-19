@@ -57,7 +57,7 @@ class DrainLedgerTest {
 
     @Test
     void generatedMessagesLookLikeTheSample() {
-        String json = AtuDrainLoad.json("a1c3e602-ef3a-41a9-bf74-d5ffdf054ee4", ThreadLocalRandom.current());
+        String json = AtuChain.json("a1c3e602-ef3a-41a9-bf74-d5ffdf054ee4", ThreadLocalRandom.current());
         assertThat(json).startsWith("{\"assetUuid\":\"a1c3e602-ef3a-41a9-bf74-d5ffdf054ee4\",\"idx\":")
                 .containsPattern("\"value\":\\d{1,2}\\.\\d{3},").contains("\"cfgId\":23").endsWith("}");
     }
