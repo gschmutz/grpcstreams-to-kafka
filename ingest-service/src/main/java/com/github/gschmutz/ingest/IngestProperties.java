@@ -23,6 +23,8 @@ public record IngestProperties(
     public record Kafka(
             @DefaultValue("localhost:9092") String bootstrapServers,
             @DefaultValue("http://localhost:8081") String schemaRegistryUrl,
+            /** {@code schema-registry} (Confluent wire format, the default) or {@code plain} (bare Protobuf bytes). */
+            @DefaultValue("schema-registry") String serialization,
             /** Tunable producer settings (batching, compression). Durability settings are forced. */
             Map<String, String> producer) {
 

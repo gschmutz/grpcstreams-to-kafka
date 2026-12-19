@@ -16,6 +16,9 @@ ingest:
   kafka:
     bootstrap-servers: localhost:9092,localhost:9093,localhost:9094
     schema-registry-url: http://localhost:8081
+    # schema-registry: Confluent wire format, schema registered in Schema Registry (default).
+    # plain: bare Protobuf bytes, no Schema Registry (consumers need the schema out of band).
+    serialization: schema-registry
     # Tunable only. acks=all and idempotence are always forced on.
     producer:
       "[linger.ms]": 5

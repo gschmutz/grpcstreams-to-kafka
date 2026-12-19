@@ -46,6 +46,21 @@ they mean are in [docs/load-test-results.md](docs/load-test-results.md).
 Results depend on the machine: the service, the client and the 3-broker stack share one laptop here, so compare runs
 with each other, not with a production capacity.
 
+## Serialization: with or without Schema Registry
+
+`ingest.kafka.serialization` selects how the Protobuf message becomes the Kafka record value:
+
+| Value | Record value | Needs Schema Registry |
+|---|---|---|
+| `schema-registry` (default) | Confluent wire format (6 bytes of magic byte, schema id and message index, then the Protobuf bytes); the schema is registered and compatibility-checked | yes |
+| `plain` | the bare Protobuf bytes | no |
+
+```bash
+java -jar ingest-service/target/ingest-service-0.1.0-SNAPSHOT.jar --ingest.kafka.serialization=plain
+```
+
+`plain` gives smaller records and removes the registry dependency, but consumers must know the schema out of band and nothing checks schema compatibility. Everything else (Acks, batching, durability, metrics) is identical. The two publishers are `KafkaPublisher` and `PlainProtobufKafkaPublisher`, both built on `AbstractKafkaPublisher`.
+
 ## Producer metrics
 
 The Kafka producer's metrics are bound to Micrometer and exposed on the actuator port, for example the real batch sizes behind a load test:

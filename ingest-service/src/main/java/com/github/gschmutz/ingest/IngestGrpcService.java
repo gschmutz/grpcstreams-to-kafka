@@ -33,7 +33,7 @@ public class IngestGrpcService extends IngestServiceGrpc.IngestServiceImplBase {
 
     private static final Logger log = LoggerFactory.getLogger(IngestGrpcService.class);
 
-    private final KafkaPublisher publisher;
+    private final AbstractKafkaPublisher publisher;
     private final TopicRouter router;
     private final IngestProperties properties;
     private final MeterRegistry meters;
@@ -42,7 +42,7 @@ public class IngestGrpcService extends IngestServiceGrpc.IngestServiceImplBase {
     private final Set<Stream> streams = ConcurrentHashMap.newKeySet();
     private volatile boolean draining;
 
-    public IngestGrpcService(KafkaPublisher publisher, TopicRouter router, IngestProperties properties,
+    public IngestGrpcService(AbstractKafkaPublisher publisher, TopicRouter router, IngestProperties properties,
             MeterRegistry meters) {
         this.publisher = publisher;
         this.router = router;
