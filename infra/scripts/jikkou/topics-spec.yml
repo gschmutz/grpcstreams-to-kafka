@@ -15,3 +15,28 @@ items:
         # 2 hours: load tests write tens of GB per run. A smaller segment size lets retention delete old data.
         retention.ms: 7200000
         segment.bytes: 134217728
+
+  # Source topic of the ATU Proxy: JSON messages from the ATUs, key = assetUuid. In production this lives on
+  # another Kafka cluster; here it is a second topic on the same cluster.
+  - metadata:
+      name: "atu-data"
+    spec:
+      partitions: 3
+      replicas: 3
+      configs:
+        min.insync.replicas: 2
+        cleanup.policy: "delete"
+        retention.ms: 7200000
+        segment.bytes: 134217728
+
+  # Dead-letter topic of the ATU Proxy: records that can never succeed (invalid JSON, INVALID_REQUEST).
+  - metadata:
+      name: "atu-data.dlq"
+    spec:
+      partitions: 1
+      replicas: 3
+      configs:
+        min.insync.replicas: 2
+        cleanup.policy: "delete"
+        # 7 days: someone must look at these.
+        retention.ms: 604800000

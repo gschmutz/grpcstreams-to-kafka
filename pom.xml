@@ -18,9 +18,10 @@
   <description>Ingest Service: gRPC bidirectional stream to Kafka with per-message Acks, and its Load client</description>
 
   <modules>
-    <module>ingest-proto</module>
-    <module>ingest-service</module>
-    <module>ingest-loadtest</module>
+    <module>asset-hub-proxy-proto</module>
+    <module>asset-hub-proxy</module>
+    <module>asset-hub-proxy-loadtest</module>
+    <module>atu-proxy</module>
   </modules>
 
   <properties>
@@ -49,7 +50,7 @@
       </dependency>
       <dependency>
         <groupId>com.github.gschmutz</groupId>
-        <artifactId>ingest-proto</artifactId>
+        <artifactId>asset-hub-proxy-proto</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

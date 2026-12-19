@@ -4,7 +4,7 @@ Hand-written summary of notable runs, as decided in [load-testing-design.md](loa
 
 ## Method
 
-- **Client**: `ingest-loadtest` (the Load client). One closed-loop stage finds the ceiling, then open-loop stages run at 25, 50, 75, 90, 100 and 115 % of that ceiling, then up to 3 bisection stages between the highest passing and the lowest failing rate. Each stage has a 10 s warm-up, a 30 s measured window (shorter than the 20 s / 60 s defaults, to fit the matrix) and a 5 s cool-down before it.
+- **Client**: `asset-hub-proxy-loadtest` (the Load client). One closed-loop stage finds the ceiling, then open-loop stages run at 25, 50, 75, 90, 100 and 115 % of that ceiling, then up to 3 bisection stages between the highest passing and the lowest failing rate. Each stage has a 10 s warm-up, a 30 s measured window (shorter than the 20 s / 60 s defaults, to fit the matrix) and a 5 s cool-down before it.
 - **Sustainable rate**: the highest open-loop stage where every message was acked OK, no stream failed, the achieved rate was at least 95 % of target, and p99 Ack latency was at most 100 ms. Latency is measured from the intended send time, so queueing in the client counts.
 - **Loss check**: after every run the topic was read back and every OK-acked message id was checked to be stored exactly once.
 - **Payload**: random text per key (a `string` field cannot carry raw random bytes), so it does not collapse under compression. An earlier sweep used a repeated character, which flattered compression; its figures are superseded and not listed here.
@@ -62,7 +62,7 @@ Sustainable rate is in messages per second; the ceiling is the closed-loop rate 
 | 6 partitions, `linger.ms=10`, run 2 | 93,384 | 82,293 |
 | 6 partitions, `linger.ms=10`, run 3 | 96,862 | 81,726 |
 
-The loss check was clean in all 51 runs: every OK-acked message was stored exactly once, with 0 missing, 0 duplicated and 0 stored-but-never-acked.
+The loss check was clean in all 59 runs: every OK-acked message was stored exactly once, with 0 missing, 0 duplicated and 0 stored-but-never-acked.
 
 ## What the numbers say
 
@@ -101,9 +101,60 @@ With `linger.ms=0` and `batch.size=0` (every record sent in its own request) the
 - **Compression ratio** was 0.33 to 0.46 on the random-text payload for every configuration (compressed size over raw).
 - Linger 5 on 3 partitions (the service default) still sustains about 75,000 to 82,000/s; linger 10 is worth considering as the default if latency of a few milliseconds more is acceptable.
 
+## DataItem message (`ceon.asset.v1.DataItem`)
+
+The sample message was replaced by `DataItem` (asset UUID as the Kafka key). Two profiles, both on a fresh 3-partition topic with the default settings (4 streams, linger 5 ms, lz4):
+
+- **1 KB value** (the old payload size, now in the `value` field), 3 runs: sustainable 75,972, 83,464 and 83,615 messages/s, ceilings 86,210 to 88,017. The same as the `SampleEvent` baselines (about 82,500/s): the message change did not move throughput.
+- **Telemetry profile** (`--telemetry`), 1 run: a message like a real ATU reading, with `idx`, `value` (a number as text, for example `"22.887"`), `timestamp` and `ingestion` changing per message and `quality=1`, `state=1`, `cfg_id=23`. Ceiling 101,586, **sustainable 81,902 messages/s** (p99 94.8 ms, the 91,426/s stage failed with p99 of 855 ms). The loss check was clean (21.5 million messages). Batches averaged about 6 KB compressed with about 149 records per request and a compression ratio of 0.27.
+
+Sizes of one telemetry message:
+
+| Part | Bytes |
+|---|---|
+| `DataItem` serialized (Protobuf) | 69 |
+| Kafka value (Confluent wire format: magic byte, 4 byte schema id, message index, then the 69 bytes) | 75 |
+| Kafka key (the asset UUID as text) | 36 |
+| Kafka header `message-id` | about 25 |
+
+At the sustainable rate that is only about 6 MB/s of values. With messages this small the limit is the number of messages (the work per message), not the data volume, which is consistent with 100 B and 1 KB payloads sustaining the same rate earlier.
+
+## ATU Proxy drain test
+
+The load client's `atu-drain` command pre-fills `atu-data` with 5,000,000 JSON messages (telemetry-like: asset UUID as key, numeric `value`, changing `idx`, `timestamp` and `ingestion`, 1000 assets), starts the ATU Proxy on a fresh consumer group pointed at the start of that data, and measures how fast it drains the backlog into the Asset Hub Proxy. It then reads `ingest-events` back and checks that every source record arrived (by the message id `source/atu-data/<partition>/<offset>`). Default settings everywhere: 3 source partitions (so 3 streams), 1000 in flight per stream, Asset Hub Proxy with linger 5 ms and lz4, all on the same laptop. A drain is closed-loop, so the rate is a ceiling and not a sustainable rate: it has no latency criterion.
+
+| Run | Drain time | Overall rate | Steady rate (10 to 90 %) | Loss check |
+|---|---|---|---|---|
+| Before the fix (see below) | 172.7 s | 28,803 msg/s | 30,276 msg/s | clean |
+| After the fix, run 1 | 28.9 s | 170,802 msg/s | 174,327 msg/s | clean |
+| After the fix, run 2 | 30.1 s | 163,680 msg/s | 174,513 msg/s | clean |
+| After the fix, run 3 | 29.0 s | 169,753 msg/s | 179,663 msg/s | clean |
+
+All four runs stored every one of the 5,000,000 records exactly once (0 missing, 0 duplicates). "Overall" starts at the first offset commit; "steady" is the rate between 10 and 90 % of the backlog.
+
+**The first run found a bug in the ATU Proxy.** The rate was almost exactly 3 streams times 10,000 messages/s. A full stream pauses its partition at the in-flight cap (1000), and the poll loop only resumed it on its next iteration, which waited up to the 100 ms poll timeout while every partition was paused: 1000 records per stream per 100 ms. The loop now polls with a 2 ms timeout while any partition is paused. The rate went up about 6 times, and `AtuProxyIT#aFullStreamResumesPromptlyWhenAcksFreeSlots` guards against the regression (it fails with the old behavior).
+
+The fixed rate (about 175,000/s) is higher than the telemetry ceiling measured with the direct load client (101,586/s, 4 streams). That suggests the load client itself, which times every message and builds a Protobuf message per send, was part of the limit in the earlier direct tests, and that the ceilings in the sections above are lower bounds for the Asset Hub Proxy. That is a hypothesis; it was not tested separately. It also needs care: the drain ignores latency, so the sustainable rate at a 100 ms p99 limit will be lower than the drain rate.
+
+## ATU Proxy end-to-end latency test
+
+The `atu-latency` command is open loop. A paced producer writes the same JSON messages as the drain test to `atu-data` at a fixed rate (linger 5 ms on the source producer), the ATU Proxy forwards them over its 3 streams, and an observer reads `ingest-events`. Each record carries its source partition and offset in the message id, so the observer looks up the intended send time of that record. The latency is the time from the intended send time (not the actual one, which avoids coordinated omission) to the record being readable in `ingest-events`. Each stage has a 10 s warm-up, a 30 s measured window and a 5 s cool-down; only records sent in the measured window count. A stage passes with p99 at or below 200 ms, at least 95 % of the target rate produced, at least 99.9 % of the measured records arrived, and everything delivered after the stage. Default settings, one laptop.
+
+| Target (msg/s) | Produced/s | p50 ms | p90 ms | p99 ms | p99.9 ms | max ms | Result |
+|---|---|---|---|---|---|---|---|
+| 25,000 | 25,000 | 9.6 | 13.0 | 36.3 | 43.7 | 49.2 | pass |
+| 50,000 | 50,000 | 9.8 | 13.2 | 36.3 | 42.3 | 46.6 | pass |
+| 100,000 | 100,000 | 10.0 | 13.7 | 39.8 | 46.8 | 58.3 | pass |
+| 150,000 | 150,015 | 16.3 | 203.1 | 310.8 | 321.8 | 333.6 | fail |
+
+The loss check over the whole run was clean: 13,000,600 produced, 13,000,600 distinct records arrived, 0 missing, 0 duplicate deliveries, 0 produce failures. The highest sustainable rate end to end is 100,000 messages/s at a 200 ms p99 limit, about 57 % of the drain ceiling (about 175,000/s), as expected for a latency criterion.
+
+Below the knee the latency is flat: p50 about 10 ms, which is mostly the two 5 ms linger waits (source producer and Asset Hub Proxy producer) plus the commit-after-Ack path. At 150,000 msg/s the p90 jumps from 13 ms to 203 ms while the rate is still reached, so a queue builds up and then empties: the pipeline runs close to its ceiling, and the same laptop is also running the producer and the observer. The knee lies between 100,000 and 150,000 msg/s; it was not narrowed down.
+
 ## Open points
 
 - Batch-size metrics were averaged over whole runs. Scraping them only during the closed-loop ceiling stage would show the batches at saturation.
 - The 10 KB payload needs higher rate steps (for example `--fractions` up to 1.5) to find its knee.
+- The end-to-end latency test ran once through the default stages on one shared laptop. The knee between 100,000 and 150,000 msg/s is not narrowed down, and the source producer, ATU Proxy, Asset Hub Proxy, Kafka and the observer all compete for the same CPUs.
 - Still not tested: the in-flight limit (`ingest.max-in-flight`), `batch.size`, the default 20 s / 60 s windows, and soak runs.
 - All of this ran on one shared laptop. A capacity figure needs the service, the Load client and Kafka on separate machines (Q4, option B or C in the design).

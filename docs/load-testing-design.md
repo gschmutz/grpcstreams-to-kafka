@@ -2,7 +2,7 @@
 
 ## Summary
 
-A dedicated **Load client** (our own Java gRPC client, shipped as a runnable jar from a new `ingest-loadtest` Maven module) drives the Ingest Service through a stepped ramp and reports the **Sustainable rate**: the highest steady rate at which every message is acked OK and p99 Ack latency stays under 100 ms. A first closed-loop run finds the approximate ceiling, then open-loop stages (latency measured from the scheduled send time) measure honestly around it. After each run the topic is read back to prove every OK-acked message id is stored exactly once. Everything runs on the laptop against the platys stack (with Prometheus and Grafana added); the environment is recorded with every result. Results are one JSON file per run plus a console summary.
+A dedicated **Load client** (our own Java gRPC client, shipped as a runnable jar from a new `asset-hub-proxy-loadtest` Maven module) drives the Ingest Service through a stepped ramp and reports the **Sustainable rate**: the highest steady rate at which every message is acked OK and p99 Ack latency stays under 100 ms. A first closed-loop run finds the approximate ceiling, then open-loop stages (latency measured from the scheduled send time) measure honestly around it. After each run the topic is read back to prove every OK-acked message id is stored exactly once. Everything runs on the laptop against the platys stack (with Prometheus and Grafana added); the environment is recorded with every result. Results are one JSON file per run plus a console summary.
 
 ## Terms
 
@@ -52,7 +52,7 @@ Rejected: B can hide a loss balanced by a duplicate. C makes any throughput numb
 Rejected: A has no standalone jar and runs only through Maven. C needs a published proto artifact and cross-repo versioning. Cost of the choice: restructuring touches every path in the repo.
 
 ### Q10. Module layout
-**Three modules under a parent pom**: `ingest-proto` (protos and generated stubs), `ingest-service` (the Spring Boot service and its tests), `ingest-loadtest` (the Load client, no Spring).
+**Three modules under a parent pom**: `asset-hub-proxy-proto` (protos and generated stubs), `asset-hub-proxy` (the Spring Boot service and its tests), `asset-hub-proxy-loadtest` (the Load client, no Spring).
 
 | Option | UX | Correctness | Risk | Cost |
 |---|---|---|---|---|
@@ -79,7 +79,7 @@ Rejected: B makes the client depend on the service. C keeps Spring and the Kafka
 - A one-stream smoke run with `IngestSmokeClient` acked 200,000 messages in about 3 seconds against the local platys stack; partition end offsets matched (200,005 with the earlier 5-message run).
 - The service already exposes Actuator and Prometheus endpoints with `ingest.inflight`, `ingest.ack.latency` and Ack counters by status (`application.yml` exposes `health,info,metrics,prometheus`).
 - The platys stack currently has Kafka (3 brokers), Schema Registry, Kafka UI and Jikkou; Prometheus and Grafana are not yet enabled (`config.yml`).
-- Existing helpers to build on: `TestStream` and `KafkaAssertions` in the service's test sources, and `IngestSmokeClient`, now the seed of the `ingest-loadtest` module.
+- Existing helpers to build on: `TestStream` and `KafkaAssertions` in the service's test sources, and `IngestSmokeClient`, now the seed of the `asset-hub-proxy-loadtest` module.
 
 ## Risks
 
