@@ -1,0 +1,35 @@
+spring:
+  application:
+    name: atu-proxy
+
+server:
+  port: 8082
+
+atu:
+  source:
+    # Part of every message id (cluster/topic/partition/offset), so keep it stable.
+    cluster-name: source
+    bootstrap-servers: localhost:9092,localhost:9093,localhost:9094
+    topic: atu-data
+    group-id: atu-proxy
+    # Pass-through consumer settings, for example SASL or SSL for the real source cluster.
+    consumer: {}
+  target:
+    # The Asset Hub Proxy.
+    address: localhost:9090
+    max-in-flight: 1000
+    backoff-initial: 100ms
+    backoff-max: 30s
+  dead-letter:
+    # The Asset Hub cluster.
+    bootstrap-servers: localhost:9092,localhost:9093,localhost:9094
+    topic: atu-data.dlq
+  commit-interval: 1s
+  drain-timeout: 10s
+  stall-threshold: 2m
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus

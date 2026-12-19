@@ -21,6 +21,7 @@
     <module>asset-hub-proxy-proto</module>
     <module>asset-hub-proxy</module>
     <module>asset-hub-proxy-loadtest</module>
+    <module>atu-proxy</module>
   </modules>
 
   <properties>

@@ -8,6 +8,7 @@ See [docs/grpc-to-kafka-design.md](docs/grpc-to-kafka-design.md) and [docs/adr/]
 
 - `asset-hub-proxy-proto`: the contract (Protobuf messages and generated gRPC stubs), shared by the service and its clients.
 - `asset-hub-proxy`: the Spring Boot Ingest Service and its tests.
+- `atu-proxy`: the ATU Proxy, a Spring Boot client that reads the Source topic (JSON) and forwards it to the Asset Hub Proxy over gRPC streams (see [docs/atu-proxy-design.md](docs/atu-proxy-design.md)).
 - `asset-hub-proxy-loadtest`: the Load client, a plain Java gRPC client (no Spring) built as a runnable jar.
 
 ## Run
@@ -45,6 +46,26 @@ they mean are in [docs/load-test-results.md](docs/load-test-results.md).
 
 Results depend on the machine: the service, the client and the 3-broker stack share one laptop here, so compare runs
 with each other, not with a production capacity.
+
+## ATU Proxy
+
+Reads the Source topic `atu-data` (JSON, key `assetUuid`) and forwards each record to the Asset Hub Proxy; records that can never succeed go to `atu-data.dlq`. Both topics are created by Jikkou (`infra/scripts/jikkou/topics-spec.yml`).
+
+```bash
+java -jar asset-hub-proxy/target/asset-hub-proxy-0.1.0-SNAPSHOT.jar      # the Asset Hub Proxy first
+java -jar atu-proxy/target/atu-proxy-0.1.0-SNAPSHOT.jar                  # actuator on :8082
+```
+
+Try it (the key is the asset UUID; `value` may be a number or a string):
+
+```bash
+docker exec -i kafka-1 kafka-console-producer --bootstrap-server kafka-1:19092 --topic atu-data \
+  --property parse.key=true --property 'key.separator=|' <<'EOF'
+a1c3e602-ef3a-41a9-bf74-d5ffdf054ee4|{"assetUuid":"a1c3e602-ef3a-41a9-bf74-d5ffdf054ee4","idx":260,"value":32.767,"timestamp":1794565707019,"quality":1,"state":1}
+EOF
+```
+
+Settings are under `atu.*` in `atu-proxy/src/main/resources/application.yml`: `atu.source.*` (source cluster, topic, consumer group, a pass-through `consumer` map), `atu.target.*` (Asset Hub Proxy address, in-flight cap per stream, backoff), `atu.dead-letter.*`. Run several instances with the same `atu.source.group-id` to share the partitions (at most one instance per partition). Metrics: `atu_forwarded_total`, `atu_deadlettered_total`, `atu_inflight`, `atu_ack_latency_seconds`, `atu_stream_restarts_total` and the Kafka consumer metrics.
 
 ## Serialization: with or without Schema Registry
 
