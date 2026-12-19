@@ -4,7 +4,7 @@ Hand-written summary of notable runs, as decided in [load-testing-design.md](loa
 
 ## Method
 
-- **Client**: `ingest-loadtest` (the Load client). One closed-loop stage finds the ceiling, then open-loop stages run at 25, 50, 75, 90, 100 and 115 % of that ceiling, then up to 3 bisection stages between the highest passing and the lowest failing rate. Each stage has a 10 s warm-up, a 30 s measured window (shorter than the 20 s / 60 s defaults, to fit the matrix) and a 5 s cool-down before it.
+- **Client**: `asset-hub-proxy-loadtest` (the Load client). One closed-loop stage finds the ceiling, then open-loop stages run at 25, 50, 75, 90, 100 and 115 % of that ceiling, then up to 3 bisection stages between the highest passing and the lowest failing rate. Each stage has a 10 s warm-up, a 30 s measured window (shorter than the 20 s / 60 s defaults, to fit the matrix) and a 5 s cool-down before it.
 - **Sustainable rate**: the highest open-loop stage where every message was acked OK, no stream failed, the achieved rate was at least 95 % of target, and p99 Ack latency was at most 100 ms. Latency is measured from the intended send time, so queueing in the client counts.
 - **Loss check**: after every run the topic was read back and every OK-acked message id was checked to be stored exactly once.
 - **Payload**: random text per key (a `string` field cannot carry raw random bytes), so it does not collapse under compression. An earlier sweep used a repeated character, which flattered compression; its figures are superseded and not listed here.

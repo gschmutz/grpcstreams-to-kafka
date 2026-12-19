@@ -8,7 +8,7 @@ See [docs/grpc-to-kafka-design.md](docs/grpc-to-kafka-design.md) and [docs/adr/]
 
 - `asset-hub-proxy-proto`: the contract (Protobuf messages and generated gRPC stubs), shared by the service and its clients.
 - `asset-hub-proxy`: the Spring Boot Ingest Service and its tests.
-- `ingest-loadtest`: the Load client, a plain Java gRPC client (no Spring) built as a runnable jar.
+- `asset-hub-proxy-loadtest`: the Load client, a plain Java gRPC client (no Spring) built as a runnable jar.
 
 ## Run
 
@@ -33,7 +33,7 @@ stored exactly once. One JSON file per run goes to `loadtest-results/` (git-igno
 
 ```sh
 mvn package -DskipTests
-java -jar ingest-loadtest/target/ingest-loadtest-0.1.0-SNAPSHOT.jar \
+java -jar asset-hub-proxy-loadtest/target/asset-hub-proxy-loadtest-0.1.0-SNAPSHOT.jar \
   --streams 16 --payload-bytes 1024 --bootstrap-servers localhost:9092
 # quick run:   --warmup 2s --measure 5s --ceiling-measure 5s
 # fixed rates: --rates 20000,40000,80000        all options: --help

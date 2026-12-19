@@ -22,7 +22,7 @@ import picocli.CommandLine.Option;
  * and reports the Sustainable rate: the highest stage where every message was acked OK and p99 Ack latency stayed
  * under the limit. Afterwards it reads the topic back to prove every OK-acked message is stored exactly once.
  */
-@Command(name = "ingest-loadtest", mixinStandardHelpOptions = true, version = "0.1.0",
+@Command(name = "asset-hub-proxy-loadtest", mixinStandardHelpOptions = true, version = "0.1.0",
         description = "Load test the Ingest Service over real gRPC streams.")
 public class LoadClient implements Callable<Integer> {
 

@@ -9,8 +9,8 @@
     <version>0.1.0-SNAPSHOT</version>
   </parent>
 
-  <artifactId>ingest-loadtest</artifactId>
-  <name>ingest-loadtest</name>
+  <artifactId>asset-hub-proxy-loadtest</artifactId>
+  <name>asset-hub-proxy-loadtest</name>
   <description>Load client: drives the Ingest Service over gRPC streams and measures Acks. No Spring, no Kafka producer.</description>
 
   <properties>
@@ -51,7 +51,7 @@
 
   <build>
     <plugins>
-      <!-- Runnable jar: java -jar ingest-loadtest/target/ingest-loadtest-*.jar -->
+      <!-- Runnable jar: java -jar asset-hub-proxy-loadtest/target/asset-hub-proxy-loadtest-*.jar -->
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-shade-plugin</artifactId>
