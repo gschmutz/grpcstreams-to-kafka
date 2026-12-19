@@ -1,5 +1,7 @@
 # gRPC streaming ingest service to Kafka: design
 
+> The **Ingest Service** described here is now called the **Asset Hub Proxy** (modules `asset-hub-proxy*`). A client that reads a Kafka topic and feeds it, the ATU Proxy, is described in [atu-proxy-design.md](atu-proxy-design.md).
+
 ## Summary
 
 A Java 21 Spring Boot service (the **Ingest Service**) exposes a bidirectional gRPC stream. Clients stream typed Protobuf messages; the service produces each one to Kafka through a single shared idempotent producer (`acks=all`) using the Confluent Protobuf serializer and Schema Registry, and sends a per-message **Ack** back on the stream only after Kafka confirms it. In-flight messages per stream are bounded by gRPC manual flow control. Delivery is at-least-once: clients resend un-acked messages, and a client-generated **message id** (forwarded as a Kafka header) lets consumers deduplicate. A platys stack in `infra/` (Kafka, Schema Registry, a Kafka UI) is the realistic test environment; automated integration tests use Testcontainers. Security (TLS, client auth) is out of scope for v1.
