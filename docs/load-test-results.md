@@ -62,7 +62,7 @@ Sustainable rate is in messages per second; the ceiling is the closed-loop rate 
 | 6 partitions, `linger.ms=10`, run 2 | 93,384 | 82,293 |
 | 6 partitions, `linger.ms=10`, run 3 | 96,862 | 81,726 |
 
-The loss check was clean in all 55 runs: every OK-acked message was stored exactly once, with 0 missing, 0 duplicated and 0 stored-but-never-acked.
+The loss check was clean in all 59 runs: every OK-acked message was stored exactly once, with 0 missing, 0 duplicated and 0 stored-but-never-acked.
 
 ## What the numbers say
 
@@ -119,9 +119,27 @@ Sizes of one telemetry message:
 
 At the sustainable rate that is only about 6 MB/s of values. With messages this small the limit is the number of messages (the work per message), not the data volume, which is consistent with 100 B and 1 KB payloads sustaining the same rate earlier.
 
+## ATU Proxy drain test
+
+The load client's `atu-drain` command pre-fills `atu-data` with 5,000,000 JSON messages (telemetry-like: asset UUID as key, numeric `value`, changing `idx`, `timestamp` and `ingestion`, 1000 assets), starts the ATU Proxy on a fresh consumer group pointed at the start of that data, and measures how fast it drains the backlog into the Asset Hub Proxy. It then reads `ingest-events` back and checks that every source record arrived (by the message id `source/atu-data/<partition>/<offset>`). Default settings everywhere: 3 source partitions (so 3 streams), 1000 in flight per stream, Asset Hub Proxy with linger 5 ms and lz4, all on the same laptop. A drain is closed-loop, so the rate is a ceiling and not a sustainable rate: it has no latency criterion.
+
+| Run | Drain time | Overall rate | Steady rate (10 to 90 %) | Loss check |
+|---|---|---|---|---|
+| Before the fix (see below) | 172.7 s | 28,803 msg/s | 30,276 msg/s | clean |
+| After the fix, run 1 | 28.9 s | 170,802 msg/s | 174,327 msg/s | clean |
+| After the fix, run 2 | 30.1 s | 163,680 msg/s | 174,513 msg/s | clean |
+| After the fix, run 3 | 29.0 s | 169,753 msg/s | 179,663 msg/s | clean |
+
+All four runs stored every one of the 5,000,000 records exactly once (0 missing, 0 duplicates). "Overall" starts at the first offset commit; "steady" is the rate between 10 and 90 % of the backlog.
+
+**The first run found a bug in the ATU Proxy.** The rate was almost exactly 3 streams times 10,000 messages/s. A full stream pauses its partition at the in-flight cap (1000), and the poll loop only resumed it on its next iteration, which waited up to the 100 ms poll timeout while every partition was paused: 1000 records per stream per 100 ms. The loop now polls with a 2 ms timeout while any partition is paused. The rate went up about 6 times, and `AtuProxyIT#aFullStreamResumesPromptlyWhenAcksFreeSlots` guards against the regression (it fails with the old behavior).
+
+The fixed rate (about 175,000/s) is higher than the telemetry ceiling measured with the direct load client (101,586/s, 4 streams). That suggests the load client itself, which times every message and builds a Protobuf message per send, was part of the limit in the earlier direct tests, and that the ceilings in the sections above are lower bounds for the Asset Hub Proxy. That is a hypothesis; it was not tested separately. It also needs care: the drain ignores latency, so the sustainable rate at a 100 ms p99 limit will be lower than the drain rate.
+
 ## Open points
 
 - Batch-size metrics were averaged over whole runs. Scraping them only during the closed-loop ceiling stage would show the batches at saturation.
 - The 10 KB payload needs higher rate steps (for example `--fractions` up to 1.5) to find its knee.
+- A steady-rate end-to-end test of the ATU Proxy with latency from the source record to the stored record is not built yet.
 - Still not tested: the in-flight limit (`ingest.max-in-flight`), `batch.size`, the default 20 s / 60 s windows, and soak runs.
 - All of this ran on one shared laptop. A capacity figure needs the service, the Load client and Kafka on separate machines (Q4, option B or C in the design).

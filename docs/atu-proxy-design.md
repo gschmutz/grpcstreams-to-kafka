@@ -37,7 +37,7 @@ See `GLOSSARY.md`: **ATU**, **ATU Proxy**, **Source topic**, **Asset Hub Proxy**
 
 - Unit tests for the mapper and the offset watermark.
 - Integration tests with Testcontainers Kafka and a fake Ingest server that can ack OK, answer `KAFKA_ERROR` or `INVALID_REQUEST`, hold Acks back, or break the stream: happy path, no commit before the Ack, invalid JSON to the dead-letter topic, `INVALID_REQUEST` to the dead-letter topic, resend after `KAFKA_ERROR`, resend after a broken stream.
-- Planned (Q13, not built yet): a drain load test on a pre-filled `atu-data` topic, then a loss check on `ingest-events` with the deterministic ids; a steady-rate end-to-end latency test later.
+- Drain load test (Q13), built into the load client as `atu-drain`: pre-fills `atu-data` with N JSON messages while no ATU Proxy runs, points a fresh consumer group at where the data starts, lets the ATU Proxy drain it into the Asset Hub Proxy, reports messages/s, and checks that every source record reached `ingest-events` (by the source-derived message ids). Results are in [load-test-results.md](load-test-results.md). A steady-rate test with end-to-end latency is still to do.
 
 ## Risks
 

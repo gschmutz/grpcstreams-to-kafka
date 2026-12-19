@@ -67,6 +67,15 @@ EOF
 
 Settings are under `atu.*` in `atu-proxy/src/main/resources/application.yml`: `atu.source.*` (source cluster, topic, consumer group, a pass-through `consumer` map), `atu.target.*` (Asset Hub Proxy address, in-flight cap per stream, backoff), `atu.dead-letter.*`. Run several instances with the same `atu.source.group-id` to share the partitions (at most one instance per partition). Metrics: `atu_forwarded_total`, `atu_deadlettered_total`, `atu_inflight`, `atu_ack_latency_seconds`, `atu_stream_restarts_total` and the Kafka consumer metrics.
 
+### Drain test of the ATU Proxy
+
+```bash
+java -jar asset-hub-proxy-loadtest/target/asset-hub-proxy-loadtest-0.1.0-SNAPSHOT.jar atu-drain \
+  --messages 5000000 --atu-proxy-jar atu-proxy/target/atu-proxy-0.1.0-SNAPSHOT.jar
+```
+
+With the Asset Hub Proxy running, this pre-fills `atu-data`, starts the ATU Proxy on a fresh consumer group, reports how fast it drains the backlog, and checks that every record reached `ingest-events`. Without `--atu-proxy-jar` it asks you to start the ATU Proxy yourself with the printed group id. Results: [docs/load-test-results.md](docs/load-test-results.md).
+
 ## Serialization: with or without Schema Registry
 
 `ingest.kafka.serialization` selects how the Protobuf message becomes the Kafka record value:

@@ -109,6 +109,10 @@ public class LoadClient implements Callable<Integer> {
     Path resultsDir;
 
     public static void main(String[] args) {
+        if (args.length > 0 && args[0].equals("atu-drain")) {
+            // java -jar asset-hub-proxy-loadtest.jar atu-drain ...: the drain test of the ATU Proxy
+            System.exit(new CommandLine(new AtuDrainLoad()).execute(java.util.Arrays.copyOfRange(args, 1, args.length)));
+        }
         System.exit(new CommandLine(new LoadClient()).execute(args));
     }
 
