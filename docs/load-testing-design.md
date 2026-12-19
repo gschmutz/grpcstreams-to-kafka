@@ -52,7 +52,7 @@ Rejected: B can hide a loss balanced by a duplicate. C makes any throughput numb
 Rejected: A has no standalone jar and runs only through Maven. C needs a published proto artifact and cross-repo versioning. Cost of the choice: restructuring touches every path in the repo.
 
 ### Q10. Module layout
-**Three modules under a parent pom**: `ingest-proto` (protos and generated stubs), `ingest-service` (the Spring Boot service and its tests), `ingest-loadtest` (the Load client, no Spring).
+**Three modules under a parent pom**: `ingest-proto` (protos and generated stubs), `asset-hub-proxy` (the Spring Boot service and its tests), `ingest-loadtest` (the Load client, no Spring).
 
 | Option | UX | Correctness | Risk | Cost |
 |---|---|---|---|---|

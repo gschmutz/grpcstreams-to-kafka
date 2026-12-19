@@ -19,7 +19,7 @@
 
   <modules>
     <module>ingest-proto</module>
-    <module>ingest-service</module>
+    <module>asset-hub-proxy</module>
     <module>ingest-loadtest</module>
   </modules>
 

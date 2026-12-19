@@ -7,7 +7,7 @@ See [docs/grpc-to-kafka-design.md](docs/grpc-to-kafka-design.md) and [docs/adr/]
 ## Modules
 
 - `ingest-proto`: the contract (Protobuf messages and generated gRPC stubs), shared by the service and its clients.
-- `ingest-service`: the Spring Boot Ingest Service and its tests.
+- `asset-hub-proxy`: the Spring Boot Ingest Service and its tests.
 - `ingest-loadtest`: the Load client, a plain Java gRPC client (no Spring) built as a runnable jar.
 
 ## Run
@@ -18,7 +18,7 @@ cd infra && export DATAPLATFORM_HOME=$(pwd) && docker compose up -d && cd ..
 
 # Java 21 required
 mvn package
-java -jar ingest-service/target/ingest-service-0.1.0-SNAPSHOT.jar        # gRPC on :9090, actuator on :8080
+java -jar asset-hub-proxy/target/asset-hub-proxy-0.1.0-SNAPSHOT.jar        # gRPC on :9090, actuator on :8080
 ```
 
 Tests: `mvn test` runs the unit tests; `mvn verify` also runs the integration tests (`*IT`) against Testcontainers
@@ -56,7 +56,7 @@ with each other, not with a production capacity.
 | `plain` | the bare Protobuf bytes | no |
 
 ```bash
-java -jar ingest-service/target/ingest-service-0.1.0-SNAPSHOT.jar --ingest.kafka.serialization=plain
+java -jar asset-hub-proxy/target/asset-hub-proxy-0.1.0-SNAPSHOT.jar --ingest.kafka.serialization=plain
 ```
 
 `plain` gives smaller records and removes the registry dependency, but consumers must know the schema out of band and nothing checks schema compatibility. Everything else (Acks, batching, durability, metrics) is identical. The two publishers are `SchemaRegistryKafkaPublisher` and `PlainProtobufKafkaPublisher`, both built on `AbstractKafkaPublisher`.
@@ -73,5 +73,5 @@ curl -s localhost:8080/actuator/prometheus | grep -E 'kafka_producer_(batch_size
 
 1. Add the message to a new `.proto` file in `ingest-proto/src/main/proto/ingest/`, imported by `ingest.proto` (mark the Kafka key field with `[(ingest.kafka_key) = true]`)
    and to the `payload` oneof in `ingest.proto`.
-2. Map its full name to a topic in `ingest.topics` (`ingest-service/src/main/resources/application.yml`).
+2. Map its full name to a topic in `ingest.topics` (`asset-hub-proxy/src/main/resources/application.yml`).
 3. Add the topic to `infra/scripts/jikkou/topics-spec.yml`.

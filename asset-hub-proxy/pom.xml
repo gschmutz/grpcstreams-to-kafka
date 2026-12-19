@@ -9,8 +9,8 @@
     <version>0.1.0-SNAPSHOT</version>
   </parent>
 
-  <artifactId>ingest-service</artifactId>
-  <name>ingest-service</name>
+  <artifactId>asset-hub-proxy</artifactId>
+  <name>asset-hub-proxy</name>
   <description>Ingest Service: gRPC bidirectional stream to Kafka with per-message Acks</description>
 
   <dependencies>
