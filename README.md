@@ -6,7 +6,7 @@ See [docs/grpc-to-kafka-design.md](docs/grpc-to-kafka-design.md) and [docs/adr/]
 
 ## Modules
 
-- `ingest-proto`: the contract (Protobuf messages and generated gRPC stubs), shared by the service and its clients.
+- `asset-hub-proxy-proto`: the contract (Protobuf messages and generated gRPC stubs), shared by the service and its clients.
 - `asset-hub-proxy`: the Spring Boot Ingest Service and its tests.
 - `ingest-loadtest`: the Load client, a plain Java gRPC client (no Spring) built as a runnable jar.
 
@@ -71,7 +71,7 @@ curl -s localhost:8080/actuator/prometheus | grep -E 'kafka_producer_(batch_size
 
 ## Adding a message type
 
-1. Add the message to a new `.proto` file in `ingest-proto/src/main/proto/ingest/`, imported by `ingest.proto` (mark the Kafka key field with `[(ingest.kafka_key) = true]`)
+1. Add the message to a new `.proto` file in `asset-hub-proxy-proto/src/main/proto/ingest/`, imported by `ingest.proto` (mark the Kafka key field with `[(ingest.kafka_key) = true]`)
    and to the `payload` oneof in `ingest.proto`.
 2. Map its full name to a topic in `ingest.topics` (`asset-hub-proxy/src/main/resources/application.yml`).
 3. Add the topic to `infra/scripts/jikkou/topics-spec.yml`.

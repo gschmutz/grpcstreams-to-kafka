@@ -9,8 +9,8 @@
     <version>0.1.0-SNAPSHOT</version>
   </parent>
 
-  <artifactId>ingest-proto</artifactId>
-  <name>ingest-proto</name>
+  <artifactId>asset-hub-proxy-proto</artifactId>
+  <name>asset-hub-proxy-proto</name>
   <description>The Ingest contract: Protobuf messages and generated gRPC stubs, shared by the service and its clients</description>
 
   <dependencies>

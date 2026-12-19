@@ -22,7 +22,7 @@ message DataItem {
   // Value of the data item or event.
   string value = 4;
 
-  // Epoch milliseconds when the message was received in the CEON platform.
+  // Epoch milliseconds when the message was received in the platform.
   // Set by the Asset Hub, so it is absent on messages coming straight from the ATU.
   // Required in the Bronze layer.
   optional int64 ingestion = 5;

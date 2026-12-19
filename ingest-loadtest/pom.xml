@@ -20,7 +20,7 @@
   <dependencies>
     <dependency>
       <groupId>com.github.gschmutz</groupId>
-      <artifactId>ingest-proto</artifactId>
+      <artifactId>asset-hub-proxy-proto</artifactId>
     </dependency>
     <dependency>
       <groupId>io.grpc</groupId>
