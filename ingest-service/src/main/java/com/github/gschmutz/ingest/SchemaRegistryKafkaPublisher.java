@@ -14,9 +14,9 @@ import org.springframework.stereotype.Component;
 @Component
 @ConditionalOnProperty(prefix = "ingest.kafka", name = "serialization", havingValue = "schema-registry",
         matchIfMissing = true)
-public class KafkaPublisher extends AbstractKafkaPublisher {
+public class SchemaRegistryKafkaPublisher extends AbstractKafkaPublisher {
 
-    public KafkaPublisher(IngestProperties properties, MeterRegistry meters) {
+    public SchemaRegistryKafkaPublisher(IngestProperties properties, MeterRegistry meters) {
         super(properties, meters, KafkaProtobufSerializer.class,
                 Map.of("schema.registry.url", properties.kafka().schemaRegistryUrl()));
     }

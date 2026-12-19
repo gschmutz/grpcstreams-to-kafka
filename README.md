@@ -59,7 +59,7 @@ with each other, not with a production capacity.
 java -jar ingest-service/target/ingest-service-0.1.0-SNAPSHOT.jar --ingest.kafka.serialization=plain
 ```
 
-`plain` gives smaller records and removes the registry dependency, but consumers must know the schema out of band and nothing checks schema compatibility. Everything else (Acks, batching, durability, metrics) is identical. The two publishers are `KafkaPublisher` and `PlainProtobufKafkaPublisher`, both built on `AbstractKafkaPublisher`.
+`plain` gives smaller records and removes the registry dependency, but consumers must know the schema out of band and nothing checks schema compatibility. Everything else (Acks, batching, durability, metrics) is identical. The two publishers are `SchemaRegistryKafkaPublisher` and `PlainProtobufKafkaPublisher`, both built on `AbstractKafkaPublisher`.
 
 ## Producer metrics
 
