@@ -85,6 +85,10 @@ java -jar asset-hub-proxy-loadtest/target/asset-hub-proxy-loadtest-0.1.0-SNAPSHO
 
 With the Asset Hub Proxy running, each stage writes JSON to `atu-data` at a fixed rate (warm-up 10 s, measured 30 s, cool-down 5 s by default) and reads `ingest-events` back. The latency runs from the intended send time of a record to its arrival in `ingest-events`, and a stage passes with p99 at or below `--p99-limit-ms` (default 200), at least 95 % of the target rate produced, and every record delivered. The run ends with a loss check by message id.
 
+### Across two machines
+
+`atu-drain` and `atu-latency` take `--target-bootstrap-servers` (the Asset Hub cluster, defaults to `--bootstrap-servers`) and `--atu-proxy-target` (the Asset Hub Proxy as host:port), so the source cluster and the target cluster can be different. [infra/cloud/](infra/cloud/README.md) provisions two AWS Lightsail instances and runs the tests across them.
+
 ## Serialization: with or without Schema Registry
 
 `ingest.kafka.serialization` selects how the Protobuf message becomes the Kafka record value:

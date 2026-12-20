@@ -7,3 +7,4 @@ infra/data-transfer/
 infra/artefacts/
 infra/.env-password
 loadtest-results/
+infra/cloud/.state/

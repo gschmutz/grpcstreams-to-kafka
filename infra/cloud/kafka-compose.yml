@@ -1,0 +1,70 @@
+# A 3-broker KRaft cluster, the same image and settings as the platys stack in infra/docker-compose.yml, for one
+# Lightsail machine. HOST_IP is the machine's private IP: the brokers advertise it, so the other machine can reach
+# them. The schema-registry service belongs to the target machine only (docker compose --profile target).
+x-broker: &broker
+  image: docker.io/confluentinc/cp-kafka:8.4.1
+  restart: unless-stopped
+x-broker-env: &broker-env
+  KAFKA_INTER_BROKER_LISTENER_NAME: BROKER
+  KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+  KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka-1:49092,2@kafka-2:49093,3@kafka-3:49094
+  KAFKA_PROCESS_ROLES: broker,controller
+  CLUSTER_ID: y4vRIwfDT0SkZ65tD7Ey2A
+  KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,BROKER:PLAINTEXT,EXTERNAL:PLAINTEXT
+  KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 3
+  KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+  KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 3
+  KAFKA_MESSAGE_TIMESTAMP_TYPE: CreateTime
+  KAFKA_MIN_INSYNC_REPLICAS: 1
+  KAFKA_DELETE_TOPIC_ENABLE: 'True'
+  KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'False'
+  KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 100
+services:
+  kafka-1:
+    <<: *broker
+    container_name: kafka-1
+    hostname: kafka-1
+    ports: ["9092:9092"]
+    environment:
+      <<: *broker-env
+      KAFKA_NODE_ID: 1
+      KAFKA_BROKER_ID: 1
+      KAFKA_BROKER_RACK: rack1
+      KAFKA_LISTENERS: CONTROLLER://kafka-1:49092,BROKER://kafka-1:19092,EXTERNAL://kafka-1:9092
+      KAFKA_ADVERTISED_LISTENERS: BROKER://kafka-1:19092,EXTERNAL://${HOST_IP:?set HOST_IP}:9092
+  kafka-2:
+    <<: *broker
+    container_name: kafka-2
+    hostname: kafka-2
+    ports: ["9093:9093"]
+    environment:
+      <<: *broker-env
+      KAFKA_NODE_ID: 2
+      KAFKA_BROKER_ID: 2
+      KAFKA_BROKER_RACK: rack1
+      KAFKA_LISTENERS: CONTROLLER://kafka-2:49093,BROKER://kafka-2:19093,EXTERNAL://kafka-2:9093
+      KAFKA_ADVERTISED_LISTENERS: BROKER://kafka-2:19093,EXTERNAL://${HOST_IP:?set HOST_IP}:9093
+  kafka-3:
+    <<: *broker
+    container_name: kafka-3
+    hostname: kafka-3
+    ports: ["9094:9094"]
+    environment:
+      <<: *broker-env
+      KAFKA_NODE_ID: 3
+      KAFKA_BROKER_ID: 3
+      KAFKA_BROKER_RACK: rack1
+      KAFKA_LISTENERS: CONTROLLER://kafka-3:49094,BROKER://kafka-3:19094,EXTERNAL://kafka-3:9094
+      KAFKA_ADVERTISED_LISTENERS: BROKER://kafka-3:19094,EXTERNAL://${HOST_IP:?set HOST_IP}:9094
+  schema-registry-1:
+    profiles: ["target"]
+    image: docker.io/confluentinc/cp-schema-registry:8.4.1
+    container_name: schema-registry-1
+    hostname: schema-registry-1
+    ports: ["8081:8081"]
+    depends_on: [kafka-1, kafka-2, kafka-3]
+    restart: unless-stopped
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry-1
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka-1:19092,kafka-2:19093,kafka-3:19094
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
