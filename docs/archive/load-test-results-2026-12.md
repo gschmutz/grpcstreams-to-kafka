@@ -1,6 +1,9 @@
-# Load test results
+# Load test results (archived, December 2026)
 
-Hand-written summary of notable runs, as decided in [load-testing-design.md](load-testing-design.md) (Q13). Raw per-run JSON files stay out of git (`loadtest-results/`). Numbers are for comparing configurations with each other on this machine, not a capacity promise for production.
+> **Archived on 2026-12-20.** These are the results of the first load-test series: the laptop matrix (`SampleEvent` and `DataItem`), the ATU Proxy drain and latency tests, and the two AWS Lightsail runs. They are kept as history and for the figures other documents quote. The current baseline series, started from scratch with the `DataItem` only, is in [../load-test-results.md](../load-test-results.md).
+
+
+Hand-written summary of notable runs, as decided in [load-testing-design.md](../load-testing-design.md) (Q13). Raw per-run JSON files stay out of git (`loadtest-results/`). Numbers are for comparing configurations with each other on this machine, not a capacity promise for production.
 
 ## Method
 
@@ -153,7 +156,7 @@ Below the knee the latency is flat: p50 about 10 ms, which is mostly the two 5 m
 
 ## Two-machine run (AWS Lightsail)
 
-Setup: [infra/cloud/README.md](../infra/cloud/README.md). The source cluster, the ATU Proxy and the Load client run on the **source machine**; the Asset Hub Proxy and the target cluster (plus Schema Registry) run on the **target machine**. Both are in `eu-central-1a`, 0.39 ms apart over private IPs, on non-burstable memory-optimized plans, Ubuntu 24.04, Java 21. Each cluster is the 3-broker KRaft setup of the laptop runs (replication factor 3, min ISR 2, `acks=all`), so the three replicas of a cluster share one machine and one disk. The Asset Hub Proxy ran with the Schema Registry serializer, as in the laptop runs. Raw output is in `loadtest-results/cloud-*/` (git-ignored).
+Setup: [infra/cloud/README.md](../../infra/cloud/README.md). The source cluster, the ATU Proxy and the Load client run on the **source machine**; the Asset Hub Proxy and the target cluster (plus Schema Registry) run on the **target machine**. Both are in `eu-central-1a`, 0.39 ms apart over private IPs, on non-burstable memory-optimized plans, Ubuntu 24.04, Java 21. Each cluster is the 3-broker KRaft setup of the laptop runs (replication factor 3, min ISR 2, `acks=all`), so the three replicas of a cluster share one machine and one disk. The Asset Hub Proxy ran with the Schema Registry serializer, as in the laptop runs. Raw output is in `loadtest-results/cloud-*/` (git-ignored).
 
 | Run | Source machine | Target machine |
 |---|---|---|
