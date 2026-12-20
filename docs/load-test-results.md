@@ -184,6 +184,56 @@ Open in this run:
 - **150,000 msg/s fails on both source sizes**, as on the laptop: the system builds a backlog above about 100,000 msg/s.
 - Drain and the ingest ramp were run on the 4-vCPU source machine only.
 
+## Producer settings on two machines (AWS Lightsail)
+
+The same two-machine setup as above (source machine `m_2xlarge_1_0`, 8 vCPU; target machine `m_xlarge_1_0`, 4 vCPU; fresh instances, 0.14 ms apart), with the Asset Hub Proxy's producer changed one setting at a time. All runs: `drain`, `latency` and the plain `ingest` ramp (16 streams, 1 KiB) with CPU and disk sampling, lz4, 3 partitions on the target topic. `run.sh` logs the producer settings it started the Asset Hub Proxy with; they are in each run's `environment.txt`. Nothing was lost or duplicated in any test of any run.
+
+| Run | Setting changed from the default | Results folder (`loadtest-results/`, git-ignored) |
+|---|---|---|
+| baseline | none: `linger.ms=5`, `batch.size=64 KB` | `cloud-...-baseline-linger5-lz4` |
+| linger 10 | `linger.ms=10` | `cloud-...-linger10-lz4`, plus `...-linger10-lz4-ingest-rerun` |
+| batch 256 KB | `batch.size=262144` | `cloud-...-batch256k-lz4`, plus `...-batch256k-lz4-ingest-rerun` |
+| baseline 2 | none, run last on the same machines | `cloud-...-baseline2-linger5-lz4` |
+
+**The two baselines differ a lot from each other**, so read a single run of anything else with that spread in mind. Drain steady rate 108,950 against 134,274 msg/s (23 %), p99 at 100,000 msg/s 156.7 against 48.1 ms, ingest ceiling 37,365 against 31,480 msg/s.
+
+**Drain** (5,000,000 messages through the ATU Proxy):
+
+| Run | Time | Steady rate (10 to 90 % of the backlog) |
+|---|---|---|
+| baseline | 54.3 s | 108,950 msg/s |
+| baseline 2 | 42.2 s | 134,274 msg/s |
+| linger 10 | 43.2 s | 129,335 msg/s |
+| batch 256 KB | 44.2 s | 133,361 msg/s |
+
+**End-to-end latency**, p99 in ms (limit 200). All runs: 100,000 msg/s sustainable, 150,000 fails with a backlog of about 12 to 14 s.
+
+| Run | 25,000 | 50,000 | 100,000 | 150,000 |
+|---|---|---|---|---|
+| baseline | 823.8 FAIL | 19.5 | 156.7 | 13,353 FAIL |
+| baseline 2 | 15.6 | 16.8 | 48.1 | 12,026 FAIL |
+| linger 10 | 19.4 | 20.7 | 125.1 | 14,344 FAIL |
+| batch 256 KB | 16.0 | 15.2 | 35.7 | 13,730 FAIL |
+
+**Direct ingest ramp** (client to Asset Hub Proxy, 16 streams; the ramp tops out at 115 % of the closed-loop ceiling and stops at the first failing stage):
+
+| Run | Closed-loop ceiling | Sustainable rate (p99 at most 100 ms) |
+|---|---|---|
+| baseline | 37,365 msg/s | 36,897 msg/s |
+| baseline 2 | 31,480 msg/s | 33,841 msg/s |
+| linger 10 | 36,517 msg/s (rerun) | 41,994 msg/s (rerun; the ramp's maximum) |
+| batch 256 KB | 63,360 msg/s, then 48,077 msg/s (rerun) | 54,386 msg/s (rerun) |
+
+What this shows:
+- **A 256 KB batch raises the direct ingest rate beyond the spread of the baselines**: ceiling 48,000 to 63,000 against 31,000 to 37,000, sustainable 54,386 against 33,841 to 36,897 msg/s. `batch.size` counts uncompressed bytes, and at these rates a 64 KB batch fills in about 2 ms, so it is sent before `linger.ms` expires; a larger batch lets the producer batch more. The cause was not measured in these runs (no producer batch metrics were scraped).
+- **`linger.ms=10` is not distinguishable from the baselines**: ceiling 33,211 to 36,517 against 31,480 to 37,365, sustainable 41,994 against 33,841 to 36,897 (that run reached the ramp's maximum, so it is a lower bound). One run each cannot separate this from the baseline spread.
+- **The ATU path (drain and latency) shows no difference between the settings**: drain 129,000 to 134,000 against 108,950 and 134,274 for the baselines; p99 at 100,000 msg/s 35.7, 125.1 against 156.7 and 48.1. The 256 KB result (35.7 ms) is the lowest but sits inside the baselines' range. The ATU path uses 3 streams and the bottleneck there is not shown by these tests.
+
+Caveats:
+- **Rerun and aborted runs.** The SSH connection to the source machine dropped during the ingest ramp of the first `linger 10` run (its drain and latency finished), so that ramp was rerun alone. The first `batch 256 KB` ingest ramp failed its first open stage (p99 227.5 ms), after which the ramp searched downward and reported 13,860 msg/s, which is an artefact of the ramp stopping at the first failure; it was rerun alone, and the ceiling of the first run is the only figure of it that is quoted above.
+- **The first latency stage.** The 25,000 msg/s stage failed in the first baseline (the first run on the fresh instances), and passed in the five runs after it. Earlier on other fresh instances it failed in every run, also in a repeat on the same instances. The cause is still unknown.
+- Single runs per configuration, except the baselines. The two instances ran for about 2.6 hours for the whole series, about $1.60 at the list prices.
+
 ## Open points
 
 - Batch-size metrics were averaged over whole runs. Scraping them only during the closed-loop ceiling stage would show the batches at saturation.
