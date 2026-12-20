@@ -105,7 +105,7 @@ Each decision names what it guarantees, how it is implemented, and what it costs
 
 ### 5.1 Decision 1: acknowledge only after Kafka confirms ([ADR 0001](adr/0001-per-message-ack-after-kafka-confirms.md))
 
-The gRPC contract is a bidirectional stream: the client streams records, the server streams back **one Ack per record**.
+The gRPC contract is a bidirectional stream: the client streams records, the server streams back **one Ack per record**. In this document, *Ack* always means this gRPC message from the Asset Hub Proxy to the ATU Proxy. The Kafka producer's own broker confirmation (`acks=all`) is a separate mechanism, and is always called the *Kafka confirmation* or `acks=all`.
 
 ```proto
 service IngestService {
@@ -152,7 +152,7 @@ config.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);   // forced
 
 Together with topics created with replication factor 3 and `min.insync.replicas=2`, an `OK` Ack means the record survives the loss of one broker.
 
-**Cost:** one Kafka round trip per record before its Ack. Decision 4 overlaps these round trips.
+**Cost:** a record's gRPC Ack cannot be sent until Kafka has confirmed the write, so every record waits for one round trip to the brokers (the producer's `acks=all` confirmation) before its Ack goes back to the client. If the client waited for each Ack before sending the next record, throughput would be limited to one round trip per record. Decision 4 avoids that by keeping many records in flight, so these waits overlap.
 
 ### 5.2 Decision 2: commit the source offset only after the Ack ([ADR 0006](adr/0006-atu-proxy-commits-after-ack.md))
 
