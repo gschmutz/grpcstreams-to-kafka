@@ -8,18 +8,20 @@ source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 require_aws
 [ ! -f "$STATE_FILE" ] || die "machines already provisioned (see $STATE_FILE); run teardown.sh first"
 
-if [ -z "$BUNDLE_ID" ]; then
-  echo "BUNDLE_ID is not set in config.env. Plans with at least 4 vCPU and 16 GB RAM in $REGION:"
+if [ -z "$SOURCE_BUNDLE_ID" ] || [ -z "$TARGET_BUNDLE_ID" ]; then
+  echo "SOURCE_BUNDLE_ID or TARGET_BUNDLE_ID is not set in config.env. Plans with at least 4 vCPU and 16 GB RAM in $REGION:"
   lightsail get-bundles --query 'bundles[?cpuCount>=`4` && ramSizeInGb>=`16` && isActive].[bundleId,cpuCount,ramSizeInGb,diskSizeInGb,instanceType,price]' --output table
-  echo "Pick one that is not burstable, set BUNDLE_ID in config.env and run provision.sh again."
+  echo "Pick plans that are not burstable, set them in config.env and run provision.sh again."
   exit 2
 fi
-lightsail get-bundles --query "bundles[?bundleId=='$BUNDLE_ID'].[bundleId,cpuCount,ramSizeInGb,diskSizeInGb,instanceType,price]" \
-  --output text | grep -q . || die "unknown bundle $BUNDLE_ID in $REGION"
+for bundle in "$SOURCE_BUNDLE_ID" "$TARGET_BUNDLE_ID"; do
+  lightsail get-bundles --query "bundles[?bundleId=='$bundle'].bundleId" --output text | grep -q . \
+    || die "unknown bundle $bundle in $REGION"
+done
 
 MY_IP=$(curl -fsS https://checkip.amazonaws.com | tr -d '[:space:]')
 echo "AWS account $ACCOUNT, region $REGION ($AVAILABILITY_ZONE)"
-echo "Will create 2 instances of bundle $BUNDLE_ID ($SRC_NAME, $TGT_NAME) and the key pair $KEY_PAIR_NAME."
+echo "Will create $SRC_NAME ($SOURCE_BUNDLE_ID), $TGT_NAME ($TARGET_BUNDLE_ID) and the key pair $KEY_PAIR_NAME."
 echo "SSH will be open to $MY_IP only; Kafka and gRPC only to the source machine's private IP."
 if [ "${1:-}" != "--yes" ]; then
   read -r -p "Create them now? Type yes: " answer
@@ -32,9 +34,11 @@ lightsail create-key-pair --key-pair-name "$KEY_PAIR_NAME" --query privateKeyBas
 head -1 "$KEY_FILE" | grep -q "BEGIN" || die "the key pair did not come back as a PEM file; see $KEY_FILE"
 chmod 600 "$KEY_FILE"
 
-lightsail create-instances --instance-names "$SRC_NAME" "$TGT_NAME" --availability-zone "$AVAILABILITY_ZONE" \
-  --blueprint-id "$BLUEPRINT_ID" --bundle-id "$BUNDLE_ID" --key-pair-name "$KEY_PAIR_NAME" \
-  --ip-address-type ipv4 --user-data "file://$CLOUD_DIR/userdata.sh" >/dev/null
+for pair in "$SRC_NAME:$SOURCE_BUNDLE_ID" "$TGT_NAME:$TARGET_BUNDLE_ID"; do
+  lightsail create-instances --instance-names "${pair%%:*}" --availability-zone "$AVAILABILITY_ZONE" \
+    --blueprint-id "$BLUEPRINT_ID" --bundle-id "${pair##*:}" --key-pair-name "$KEY_PAIR_NAME" \
+    --ip-address-type ipv4 --user-data "file://$CLOUD_DIR/userdata.sh" >/dev/null
+done
 # The state file exists from here on, so teardown.sh finds the machines even if a later step fails.
 echo "NAMES_CREATED=1" > "$STATE_FILE"
 
@@ -57,7 +61,8 @@ SRC_PUBLIC=$SRC_PUBLIC
 SRC_PRIVATE=$SRC_PRIVATE
 TGT_PUBLIC=$TGT_PUBLIC
 TGT_PRIVATE=$TGT_PRIVATE
-BUNDLE_ID=$BUNDLE_ID
+SOURCE_BUNDLE_ID=$SOURCE_BUNDLE_ID
+TARGET_BUNDLE_ID=$TARGET_BUNDLE_ID
 STATE
 echo "source machine $SRC_PUBLIC (private $SRC_PRIVATE), target machine $TGT_PUBLIC (private $TGT_PRIVATE)"
 

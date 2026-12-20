@@ -35,12 +35,12 @@ on() {
   # shellcheck disable=SC2046
   ssh $(ssh_opts) "ubuntu@$ip" "$@"
 }
-# copy_to <source|target> <local files...> <remote dir>
+# copy_to <source|target> <remote dir> <local files...>
 copy_to() {
-  local ip; [ "$1" = source ] && ip=$SRC_PUBLIC || ip=$TGT_PUBLIC; shift
-  local args=("$@"); local dest=${args[-1]}; unset 'args[-1]'
+  local ip; [ "$1" = source ] && ip=$SRC_PUBLIC || ip=$TGT_PUBLIC
+  local dest=$2; shift 2
   # shellcheck disable=SC2046
-  scp -q $(ssh_opts) "${args[@]}" "ubuntu@$ip:$dest"
+  scp -q $(ssh_opts) "$@" "ubuntu@$ip:$dest"
 }
 # copy_from <source|target> <remote path> <local dir>
 copy_from() {
