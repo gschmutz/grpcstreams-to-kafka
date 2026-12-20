@@ -2,18 +2,22 @@
 # Runs the load tests across the two machines and copies the results back to loadtest-results/cloud-<timestamp>/.
 #   source machine: source cluster, ATU Proxy, Load client
 #   target machine: Asset Hub Proxy, target cluster (target topic and dead-letter topic), Schema Registry
-# Usage: run.sh [--no-build] [--tests drain,latency,ingest] [--sample]
+# Usage: run.sh [--no-build] [--tests drain,latency,ingest] [--sample] [--label NAME] [--hub-arg ARG]...
+#   --label NAME   suffix of the results folder; --hub-arg passes an argument to the Asset Hub Proxy, for example
+#                  --hub-arg --ingest.kafka.producer.linger.ms=10 --hub-arg --ingest.kafka.producer.compression.type=zstd
 #   --sample records CPU (vmstat, pidstat) and disk (iostat) on both machines during each test (needs sysstat)
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 ROOT="$(cd "$CLOUD_DIR/../.." && pwd)"
 
-BUILD=1; TESTS=drain,latency,ingest; SAMPLE=0
+BUILD=1; TESTS=drain,latency,ingest; SAMPLE=0; LABEL=; HUB_ARGS=
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-build) BUILD=0 ;;
     --tests) TESTS=$2; shift ;;
     --sample) SAMPLE=1 ;;
+    --label) LABEL=-$2; shift ;;
+    --hub-arg) HUB_ARGS="$HUB_ARGS $2"; shift ;;
     *) die "unknown option $1" ;;
   esac
   shift
@@ -32,7 +36,7 @@ for jar in "$HUB_JAR" "$ATU_JAR" "$LOAD_JAR"; do [ -f "$jar" ] || die "missing $
 SRC_KAFKA=localhost:9092,localhost:9093,localhost:9094           # as seen from the source machine
 TGT_KAFKA=$TGT_PRIVATE:9092,$TGT_PRIVATE:9093,$TGT_PRIVATE:9094  # as seen from the source machine
 STAMP=$(date -u +%Y-%m-%dT%H-%M-%SZ)
-OUT="$ROOT/loadtest-results/cloud-$STAMP"; mkdir -p "$OUT"
+OUT="$ROOT/loadtest-results/cloud-$STAMP$LABEL"; mkdir -p "$OUT"
 
 echo "== copying files"
 on source 'mkdir -p loadtest'; on target 'mkdir -p loadtest'
@@ -60,7 +64,7 @@ stop_hub
 # cd with ; (not &&) so that only java is backgrounded; otherwise the ssh session never returns.
 on target "cd ~/loadtest; nohup java -Xmx4g -jar asset-hub-proxy-$VERSION.jar \\
   --ingest.kafka.bootstrap-servers=localhost:9092,localhost:9093,localhost:9094 \\
-  --ingest.kafka.schema-registry-url=http://localhost:8081 > asset-hub-proxy.log 2>&1 < /dev/null &"
+  --ingest.kafka.schema-registry-url=http://localhost:8081$HUB_ARGS > asset-hub-proxy.log 2>&1 < /dev/null &"
 for _ in $(seq 1 60); do
   on target 'curl -fsS http://localhost:8080/actuator/health | grep -q UP' 2>/dev/null && break; sleep 3
 done
@@ -78,6 +82,9 @@ echo "== recording the environment"
     echo; echo "--- $role machine"
     on $role 'lscpu | grep -E "Model name|^CPU\(s\)|Thread"; free -g | head -2; df -h / | tail -1; java -version 2>&1 | head -1; docker --version'
   done
+  echo; echo "--- Asset Hub Proxy extra arguments:${HUB_ARGS:- none}"
+  echo "--- producer settings the Asset Hub Proxy logged"
+  on target 'grep -E "^[[:space:]]+(linger.ms|batch.size|compression.type|acks|enable.idempotence)[[:space:]]+=" ~/loadtest/asset-hub-proxy.log | sort -u' || true
   echo; echo "--- round trip source -> target (ms)"
   on source "ping -c 10 -q $TGT_PRIVATE | tail -1" || true
 } | tee "$OUT/environment.txt"
