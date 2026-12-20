@@ -31,3 +31,15 @@ _Avoid_: benchmark script, smoke client
 **Sustainable rate**
 The highest steady message rate at which every message is acked OK and p99 Ack latency stays within the agreed limit.
 _Avoid_: max throughput, peak
+
+**Source machine**
+In a two-machine load test, the machine that runs the source cluster, the ATU Proxy and the Load client.
+_Avoid_: client machine, machine A
+
+**Target machine**
+In a two-machine load test, the machine that runs the Asset Hub Proxy and the target cluster, the one that holds the target topic and the dead-letter topic.
+_Avoid_: server machine, machine B
+
+**Target cluster**
+The Kafka cluster the Asset Hub Proxy writes to. It holds the target topic and the dead-letter topic, and is the Asset Hub cluster in the ATU Proxy's configuration.
+_Avoid_: destination cluster
