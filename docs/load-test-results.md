@@ -153,7 +153,36 @@ Below the knee the latency is flat: p50 about 10 ms, which is mostly the two 5 m
 
 ## Two-machine run (AWS Lightsail)
 
-Not run yet. The setup is in [infra/cloud/README.md](../infra/cloud/README.md): the source cluster, the ATU Proxy and the Load client on one Lightsail instance, the Asset Hub Proxy and the target cluster on another, in `eu-central-1`, one availability zone, over private IPs. The laptop results above are a lower bound from one shared machine; this run adds a real network between the ATU Proxy and the Asset Hub Proxy and gives each side its own CPUs. When it has run, this section records the instance plan, vCPU and RAM, Java and Kafka versions, the round trip between the machines, whether the plan is burstable (and the CPU credits if it is), and the results of `atu-drain`, `atu-latency` and the plain ingest ramp next to the laptop figures. The three replicas of each cluster share one disk.
+Setup: [infra/cloud/README.md](../infra/cloud/README.md). The source cluster, the ATU Proxy and the Load client run on the **source machine**; the Asset Hub Proxy and the target cluster (plus Schema Registry) run on the **target machine**. Both are in `eu-central-1a`, 0.39 ms apart over private IPs, on non-burstable memory-optimized plans, Ubuntu 24.04, Java 21. Each cluster is the 3-broker KRaft setup of the laptop runs (replication factor 3, min ISR 2, `acks=all`), so the three replicas of a cluster share one machine and one disk. The Asset Hub Proxy ran with the Schema Registry serializer, as in the laptop runs. Raw output is in `loadtest-results/cloud-*/` (git-ignored).
+
+| Run | Source machine | Target machine |
+|---|---|---|
+| 1 | `m_xlarge_1_0`: 4 vCPU (2 cores), 32 GB | `m_xlarge_1_0`: 4 vCPU, 32 GB |
+| 2 | `m_2xlarge_1_0`: 8 vCPU, 64 GB | `m_xlarge_1_0`: 4 vCPU, 32 GB |
+
+**Drain** (run 1, 5,000,000 messages): all delivered, none missing or duplicated; 56.4 s, 88,000 msg/s overall and 103,000 msg/s steady (laptop: about 110,000 to 175,000).
+
+**Plain ingest ramp** (run 1, 16 streams, 1 KiB, from the source machine to the Asset Hub Proxy): every open-loop stage passed up to 50,149 msg/s with p99 at most 30 ms and no errors; 16,725,708 acked and stored, none missing or duplicated. 50,149 msg/s is a lower bound: the ramp stops at 115 % of a closed-loop ceiling (43,609 msg/s) that was itself distorted by a 2 s p99.
+
+**End-to-end latency**, intended send time to arrival in `ingest-events`, limit p99 of 200 ms. The loss check was clean in every run (13,000,600 produced, all arrived, none missing or duplicated).
+
+| Target (msg/s) | Run 1 p99 ms | Run 1 result | Run 2 p99 ms | Run 2 result | Laptop p99 ms |
+|---|---|---|---|---|---|
+| 25,000 | 2,310 to 11,141 | FAIL | 3,748 | FAIL | 36.3 |
+| 50,000 | 93.4 to 122.6 | PASS | 25.2 | PASS | 36.3 |
+| 100,000 | 15,565 to 18,367 | FAIL | 71.4 | PASS | 39.8 |
+| 150,000 | 37,683 to 39,584 | FAIL | 12,517 | FAIL | 310.8 |
+
+Run 1 was done twice with the same pattern. Sustainable rate: 50,000 msg/s in run 1, **100,000 msg/s in run 2** (the laptop: 100,000).
+
+What the CPU and disk samples show (`vmstat`, `iostat`, `pidstat` every 5 s):
+- Run 1: the source machine was 80 to 87 % busy with a run queue of up to 12 and 28 % of the time in the kernel; the target machine was 60 to 75 % idle. The ATU Proxy used 1.3 to 2.1 cores, the three brokers 0.6 to 0.8, the Load client 0.4 to 0.5 cores. Disk utilization was at most 39 % with almost no I/O wait, and no CPU was stolen. A 4-vCPU source machine was CPU bound, so the 100,000 msg/s failure in run 1 is a limit of that machine, not of the design.
+- Run 2: with 8 vCPU the source machine averaged 54 % idle over the test and 100,000 msg/s passed at p99 71 ms (laptop 39.8 ms, the difference may come from the network and shared cores, which was not measured).
+
+Open in this run:
+- **The 25,000 msg/s stage fails in every run** (p50 about 11 to 16 ms, but p90 and p99 in seconds), while the stages after it pass. It is the first stage, so it looks like a one-time stall at the start (a cold ATU Proxy, a first connection, or a first rebalance) that the 10 s warm-up does not cover. This is not tested. It also failed in the 4-vCPU runs, so it is not the CPU limit. Until it is understood, read the 25,000 row as "first stage", not as "25,000 msg/s does not work".
+- **150,000 msg/s fails on both source sizes**, as on the laptop: the system builds a backlog above about 100,000 msg/s.
+- Drain and the ingest ramp were run on the 4-vCPU source machine only.
 
 ## Open points
 
