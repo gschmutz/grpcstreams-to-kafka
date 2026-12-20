@@ -45,6 +45,16 @@ public class AtuDrainLoad implements Callable<Integer> {
             description = "Kafka bootstrap servers (default: ${DEFAULT-VALUE})")
     String bootstrapServers;
 
+    @Option(names = "--target-bootstrap-servers",
+            description = "Kafka bootstrap servers of the target cluster (the target topic and the dead-letter topic). "
+                    + "Default: the same as --bootstrap-servers")
+    String targetBootstrapServers;
+
+    @Option(names = "--atu-proxy-target",
+            description = "host:port of the Asset Hub Proxy for the ATU Proxy started with --atu-proxy-jar "
+                    + "(default: the ATU Proxy's own default)")
+    String atuProxyTarget;
+
     @Option(names = "--source-topic", defaultValue = "atu-data", description = "Source topic (default: ${DEFAULT-VALUE})")
     String sourceTopic;
 
@@ -100,8 +110,8 @@ public class AtuDrainLoad implements Callable<Integer> {
                 sourceTopic, group, targetTopic);
 
         try (var admin = Admin.create(Map.<String, Object>of("bootstrap.servers", bootstrapServers))) {
-            chain = new AtuChain(bootstrapServers, clusterName, sourceTopic, group, resultsDir, atuProxyJar,
-                    atuProxyArgs);
+            chain = new AtuChain(bootstrapServers, targetBootstrapServers, atuProxyTarget, clusterName, sourceTopic,
+                    group, resultsDir, atuProxyJar, atuProxyArgs);
             Map<TopicPartition, Long> begin = chain.endOffsets(sourceTopic);
 
             // 1. Pre-fill the Source topic
@@ -127,7 +137,7 @@ public class AtuDrainLoad implements Callable<Integer> {
             Map<TopicPartition, OffsetAndMetadata> start = new HashMap<>();
             begin.forEach((tp, offset) -> start.put(tp, new OffsetAndMetadata(offset)));
             admin.alterConsumerGroupOffsets(group, start).all().get();
-            Map<TopicPartition, Long> targetStart = chain.endOffsets(targetTopic);
+            Map<TopicPartition, Long> targetStart = chain.targetEndOffsets(targetTopic);
 
             // 3. Drain
             Process proxy = null;
@@ -239,7 +249,7 @@ public class AtuDrainLoad implements Callable<Integer> {
     /** Reads what the Asset Hub Proxy added to the target topic since the drain began. Returns records of other origin. */
     private long readTarget(Map<TopicPartition, Long> startOffsets, DrainLedger ledger) {
         long foreign = 0;
-        try (var consumer = chain.consumer()) {
+        try (var consumer = chain.targetConsumer()) {
             List<TopicPartition> partitions = AtuChain.partitions(consumer, targetTopic);
             consumer.assign(partitions);
             Map<TopicPartition, Long> end = consumer.endOffsets(partitions);
@@ -283,6 +293,8 @@ public class AtuDrainLoad implements Callable<Integer> {
         Files.createDirectories(resultsDir);
         Map<String, Object> json = new TreeMap<>();
         json.put("runId", runId);
+        json.put("sourceBootstrapServers", chain.bootstrapServers);
+        json.put("targetBootstrapServers", chain.targetBootstrapServers);
         json.put("startedAt", Instant.now().toString());
         json.put("messages", total);
         json.put("keys", keys);

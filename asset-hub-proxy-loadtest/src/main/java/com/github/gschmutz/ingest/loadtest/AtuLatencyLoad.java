@@ -47,6 +47,16 @@ public class AtuLatencyLoad implements Callable<Integer> {
             description = "Kafka bootstrap servers (default: ${DEFAULT-VALUE})")
     String bootstrapServers;
 
+    @Option(names = "--target-bootstrap-servers",
+            description = "Kafka bootstrap servers of the target cluster (the target topic and the dead-letter topic). "
+                    + "Default: the same as --bootstrap-servers")
+    String targetBootstrapServers;
+
+    @Option(names = "--atu-proxy-target",
+            description = "host:port of the Asset Hub Proxy for the ATU Proxy started with --atu-proxy-jar "
+                    + "(default: the ATU Proxy's own default)")
+    String atuProxyTarget;
+
     @Option(names = "--source-topic", defaultValue = "atu-data", description = "Source topic (default: ${DEFAULT-VALUE})")
     String sourceTopic;
 
@@ -146,7 +156,8 @@ public class AtuLatencyLoad implements Callable<Integer> {
         if (group == null) {
             group = "atu-latency-" + runId;
         }
-        chain = new AtuChain(bootstrapServers, clusterName, sourceTopic, group, resultsDir, atuProxyJar, atuProxyArgs);
+        chain = new AtuChain(bootstrapServers, targetBootstrapServers, atuProxyTarget, clusterName, sourceTopic, group,
+                resultsDir, atuProxyJar, atuProxyArgs);
         long planned = rates.stream().mapToLong(r -> (long) r * (warmup.toSeconds() + measure.toSeconds() + 5)).sum();
         if (planned > 100_000_000L) {
             throw new CommandLine.ParameterException(new CommandLine(this), "that many messages do not fit in memory");
@@ -160,7 +171,7 @@ public class AtuLatencyLoad implements Callable<Integer> {
             Map<TopicPartition, OffsetAndMetadata> start = new HashMap<>();
             sourceBegin.forEach((tp, offset) -> start.put(tp, new OffsetAndMetadata(offset)));
             admin.alterConsumerGroupOffsets(group, start).all().get();
-            Map<TopicPartition, Long> targetStart = chain.endOffsets(targetTopic);
+            Map<TopicPartition, Long> targetStart = chain.targetEndOffsets(targetTopic);
             intended = new AtomicLongArray[sourceBegin.size()];
             // Keys spread over the partitions about evenly; allow for skew.
             int capacity = (int) (planned / intended.length * 3 / 2 + 1000);
@@ -278,7 +289,7 @@ public class AtuLatencyLoad implements Callable<Integer> {
         // Records whose intended time was not written yet when they arrived (the produce callback is still to run).
         ArrayDeque<long[]> waiting = new ArrayDeque<>(); // partition, index, observedRel
         long[] id = new long[2];
-        try (var consumer = chain.consumer()) {
+        try (var consumer = chain.targetConsumer()) {
             List<TopicPartition> partitions = AtuChain.partitions(consumer, targetTopic);
             consumer.assign(partitions);
             for (TopicPartition p : partitions) {
@@ -389,6 +400,8 @@ public class AtuLatencyLoad implements Callable<Integer> {
         Files.createDirectories(resultsDir);
         Path file = resultsDir.resolve("atu-latency-" + runId + ".json");
         Files.writeString(file, "{\n  \"runId\": \"" + runId + "\",\n  \"startedAt\": \"" + Instant.now()
+                + "\",\n  \"sourceBootstrapServers\": \"" + chain.bootstrapServers
+                + "\",\n  \"targetBootstrapServers\": \"" + chain.targetBootstrapServers
                 + "\",\n  \"p99LimitMs\": " + p99LimitMs + ",\n  \"sustainableRate\": " + sustainable
                 + ",\n  \"produced\": " + totalProduced.get() + ",\n  \"distinctArrived\": " + distinctArrived.get()
                 + ",\n  \"missing\": " + missing + ",\n  \"duplicateDeliveries\": " + duplicates.get()

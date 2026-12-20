@@ -24,7 +24,12 @@ import org.apache.kafka.common.serialization.StringDeserializer;
 /** What the ATU Proxy load tests (drain and latency) share: Kafka helpers, the ATU Proxy process, test data. */
 final class AtuChain {
 
+    /** The source cluster: the Source topic lives here, and the ATU Proxy reads it. */
     final String bootstrapServers;
+    /** The target cluster (Asset Hub): the target topic and the dead-letter topic. The source cluster by default. */
+    final String targetBootstrapServers;
+    /** The Asset Hub Proxy as host:port for the ATU Proxy started by this test, or null for the ATU Proxy default. */
+    final String atuProxyTarget;
     final String clusterName;
     final String sourceTopic;
     final String group;
@@ -32,9 +37,11 @@ final class AtuChain {
     final Path atuProxyJar;
     final List<String> atuProxyArgs;
 
-    AtuChain(String bootstrapServers, String clusterName, String sourceTopic, String group, Path resultsDir,
-            Path atuProxyJar, List<String> atuProxyArgs) {
+    AtuChain(String bootstrapServers, String targetBootstrapServers, String atuProxyTarget, String clusterName,
+            String sourceTopic, String group, Path resultsDir, Path atuProxyJar, List<String> atuProxyArgs) {
         this.bootstrapServers = bootstrapServers;
+        this.targetBootstrapServers = targetBootstrapServers == null ? bootstrapServers : targetBootstrapServers;
+        this.atuProxyTarget = atuProxyTarget;
         this.clusterName = clusterName;
         this.sourceTopic = sourceTopic;
         this.group = group;
@@ -93,7 +100,16 @@ final class AtuChain {
     // --- Kafka helpers ------------------------------------------------------------------------------------
 
     Map<TopicPartition, Long> endOffsets(String topic) {
-        try (var consumer = consumer()) {
+        return endOffsets(topic, consumer());
+    }
+
+    /** The end offsets of a topic on the target cluster. */
+    Map<TopicPartition, Long> targetEndOffsets(String topic) {
+        return endOffsets(topic, targetConsumer());
+    }
+
+    private static Map<TopicPartition, Long> endOffsets(String topic, KafkaConsumer<String, byte[]> consumer) {
+        try (consumer) {
             return new HashMap<>(consumer.endOffsets(partitions(consumer, topic)));
         }
     }
@@ -102,7 +118,17 @@ final class AtuChain {
         return consumer.partitionsFor(topic).stream().map(p -> new TopicPartition(topic, p.partition())).toList();
     }
 
+    /** A reader for the source cluster. */
     KafkaConsumer<String, byte[]> consumer() {
+        return consumer(bootstrapServers);
+    }
+
+    /** A reader for the target cluster. */
+    KafkaConsumer<String, byte[]> targetConsumer() {
+        return consumer(targetBootstrapServers);
+    }
+
+    private static KafkaConsumer<String, byte[]> consumer(String bootstrapServers) {
         return new KafkaConsumer<>(Map.of(
                 ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, bootstrapServers,
                 ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class,
@@ -135,7 +161,10 @@ final class AtuChain {
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", atuProxyJar.toString(),
                 "--atu.source.group-id=" + group, "--atu.source.cluster-name=" + clusterName,
                 "--atu.source.topic=" + sourceTopic, "--atu.source.bootstrap-servers=" + bootstrapServers,
-                "--atu.dead-letter.bootstrap-servers=" + bootstrapServers));
+                "--atu.dead-letter.bootstrap-servers=" + targetBootstrapServers));
+        if (atuProxyTarget != null) {
+            command.add("--atu.target.address=" + atuProxyTarget);
+        }
         command.addAll(atuProxyArgs);
         System.out.println("starting the ATU Proxy: " + String.join(" ", command) + "  (log: " + log + ")");
         return new ProcessBuilder(command).redirectErrorStream(true).redirectOutput(log.toFile()).start();

@@ -151,6 +151,10 @@ The loss check over the whole run was clean: 13,000,600 produced, 13,000,600 dis
 
 Below the knee the latency is flat: p50 about 10 ms, which is mostly the two 5 ms linger waits (source producer and Asset Hub Proxy producer) plus the commit-after-Ack path. At 150,000 msg/s the p90 jumps from 13 ms to 203 ms while the rate is still reached, so a queue builds up and then empties: the pipeline runs close to its ceiling, and the same laptop is also running the producer and the observer. The knee lies between 100,000 and 150,000 msg/s; it was not narrowed down.
 
+## Two-machine run (AWS Lightsail)
+
+Not run yet. The setup is in [infra/cloud/README.md](../infra/cloud/README.md): the source cluster, the ATU Proxy and the Load client on one Lightsail instance, the Asset Hub Proxy and the target cluster on another, in `eu-central-1`, one availability zone, over private IPs. The laptop results above are a lower bound from one shared machine; this run adds a real network between the ATU Proxy and the Asset Hub Proxy and gives each side its own CPUs. When it has run, this section records the instance plan, vCPU and RAM, Java and Kafka versions, the round trip between the machines, whether the plan is burstable (and the CPU credits if it is), and the results of `atu-drain`, `atu-latency` and the plain ingest ramp next to the laptop figures. The three replicas of each cluster share one disk.
+
 ## Open points
 
 - Batch-size metrics were averaged over whole runs. Scraping them only during the closed-loop ceiling stage would show the batches at saturation.
