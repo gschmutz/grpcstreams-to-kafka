@@ -2,20 +2,22 @@
 # Runs the load tests across the two machines and copies the results back to loadtest-results/cloud-<timestamp>/.
 #   source machine: source cluster, ATU Proxy, Load client
 #   target machine: Asset Hub Proxy, target cluster (target topic and dead-letter topic), Schema Registry
-# Usage: run.sh [--no-build] [--tests drain,latency,ingest] [--sample] [--label NAME] [--hub-arg ARG]...
+# Usage: run.sh [--no-build] [--fresh-topics] [--tests drain,latency,ingest] [--sample] [--label NAME] [--hub-arg ARG]...
 #   --label NAME   suffix of the results folder; --hub-arg passes an argument to the Asset Hub Proxy, for example
 #                  --hub-arg --ingest.kafka.producer.linger.ms=10 --hub-arg --ingest.kafka.producer.compression.type=zstd
+#   --fresh-topics deletes and recreates the topics first, so earlier runs do not leave data behind
 #   --sample records CPU (vmstat, pidstat) and disk (iostat) on both machines during each test (needs sysstat)
 set -euo pipefail
 source "$(dirname "${BASH_SOURCE[0]}")/lib.sh"
 ROOT="$(cd "$CLOUD_DIR/../.." && pwd)"
 
-BUILD=1; TESTS=drain,latency,ingest; SAMPLE=0; LABEL=; HUB_ARGS=
+BUILD=1; TESTS=drain,latency,ingest; SAMPLE=0; LABEL=; HUB_ARGS=; FRESH=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --no-build) BUILD=0 ;;
     --tests) TESTS=$2; shift ;;
     --sample) SAMPLE=1 ;;
+    --fresh-topics) FRESH=1 ;;
     --label) LABEL=-$2; shift ;;
     --hub-arg) HUB_ARGS="$HUB_ARGS $2"; shift ;;
     *) die "unknown option $1" ;;
@@ -54,6 +56,11 @@ echo "== starting the Kafka clusters"
 on source "cd ~/loadtest && HOST_IP=$SRC_PRIVATE docker compose -f kafka-compose.yml up -d"
 on target "cd ~/loadtest && HOST_IP=$TGT_PRIVATE docker compose -f kafka-compose.yml --profile target up -d"
 wait_for_kafka source; wait_for_kafka target
+if [ "$FRESH" = 1 ]; then
+  for t in atu-data; do on source "docker exec kafka-1 kafka-topics --bootstrap-server kafka-1:19092 --delete --topic $t >/dev/null 2>&1 || true"; done
+  for t in ingest-events atu-data.dlq; do on target "docker exec kafka-1 kafka-topics --bootstrap-server kafka-1:19092 --delete --topic $t >/dev/null 2>&1 || true"; done
+  sleep 10
+fi
 on source 'cd ~/loadtest && ./create-topics.sh source'
 on target 'cd ~/loadtest && ./create-topics.sh target'
 
@@ -125,7 +132,7 @@ for test in ${TESTS//,/ }; do
   case "$test" in
     drain)   on source "cd ~/loadtest && $LOAD atu-drain $CLUSTERS $ATU" | tee "$OUT/atu-drain.out" || fail=1 ;;
     latency) on source "cd ~/loadtest && $LOAD atu-latency $CLUSTERS $ATU" | tee "$OUT/atu-latency.out" || fail=1 ;;
-    ingest)  on source "cd ~/loadtest && $LOAD --target $TGT_PRIVATE:9090 --streams 16 --payload-bytes 1024 --bootstrap-servers $TGT_KAFKA" \
+    ingest)  on source "cd ~/loadtest && $LOAD --target $TGT_PRIVATE:9090 --streams 16 --telemetry --bootstrap-servers $TGT_KAFKA" \
                | tee "$OUT/ingest.out" || fail=1 ;;
     *) die "unknown test $test" ;;
   esac
