@@ -42,7 +42,7 @@ java -jar asset-hub-proxy-loadtest/target/asset-hub-proxy-loadtest-0.1.0-SNAPSHO
 
 After the ramp the client bisects between the highest passing and the lowest failing rate (`--refine-steps`, default 3).
 The payload is random text per key; `--compressible-payload` repeats one character instead. Notable results and what
-they mean are in [docs/load-test-results.md](docs/load-test-results.md).
+they mean are in [docs/archive/load-test-results-2026-12.md](docs/archive/load-test-results-2026-12.md).
 
 Results depend on the machine: the service, the client and the 3-broker stack share one laptop here, so compare runs
 with each other, not with a production capacity.
@@ -74,7 +74,7 @@ java -jar asset-hub-proxy-loadtest/target/asset-hub-proxy-loadtest-0.1.0-SNAPSHO
   --messages 5000000 --atu-proxy-jar atu-proxy/target/atu-proxy-0.1.0-SNAPSHOT.jar
 ```
 
-With the Asset Hub Proxy running, this pre-fills `atu-data`, starts the ATU Proxy on a fresh consumer group, reports how fast it drains the backlog, and checks that every record reached `ingest-events`. Without `--atu-proxy-jar` it asks you to start the ATU Proxy yourself with the printed group id. Results: [docs/load-test-results.md](docs/load-test-results.md).
+With the Asset Hub Proxy running, this pre-fills `atu-data`, starts the ATU Proxy on a fresh consumer group, reports how fast it drains the backlog, and checks that every record reached `ingest-events`. Without `--atu-proxy-jar` it asks you to start the ATU Proxy yourself with the printed group id. Results: [docs/archive/load-test-results-2026-12.md](docs/archive/load-test-results-2026-12.md).
 
 ### End-to-end latency test of the ATU Proxy
 

@@ -1,6 +1,6 @@
 # How gRPC streaming and Kafka batching work together
 
-High-level view of one Ingest stream. Details: [ADR 0001](adr/0001-per-message-ack-after-kafka-confirms.md) (Ack only after Kafka confirms), [ADR 0005](adr/0005-grpc-manual-flow-control-for-backpressure.md) (flow control), and the producer settings in [load-test-results.md](load-test-results.md).
+High-level view of one Ingest stream. Details: [ADR 0001](adr/0001-per-message-ack-after-kafka-confirms.md) (Ack only after Kafka confirms), [ADR 0005](adr/0005-grpc-manual-flow-control-for-backpressure.md) (flow control), and the producer settings in [archive/load-test-results-2026-12.md](archive/load-test-results-2026-12.md).
 
 ![Sequence diagram](grpc-kafka-flow.png)
 

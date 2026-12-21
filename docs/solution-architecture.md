@@ -1,7 +1,7 @@
 # Solution architecture: moving data between Kafka clusters reliably and at high throughput
 
 Audience: technical architects and product owners.
-Status: describes the implementation on `main`. Figures come from the load tests in [load-test-results.md](load-test-results.md).
+Status: describes the implementation on `main`. Figures come from the load tests in [archive/load-test-results-2026-12.md](archive/load-test-results-2026-12.md).
 
 ## 1. At a glance (for product owners)
 
@@ -354,7 +354,7 @@ sequenceDiagram
 
 ## 7. Performance
 
-All figures from [load-test-results.md](load-test-results.md), measured on one shared laptop with Kafka (3 brokers), both proxies and the load client on the same machine. Settings are the defaults above.
+All figures from [archive/load-test-results-2026-12.md](archive/load-test-results-2026-12.md), measured on one shared laptop with Kafka (3 brokers), both proxies and the load client on the same machine. Settings are the defaults above.
 
 | Test | Result |
 |---|---|
