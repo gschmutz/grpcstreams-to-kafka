@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="650" viewBox="0 0 880 650" font-family="Helvetica">
+<title>Amazon MSK cluster with three brokers in three Availability Zones</title>
+<rect width="880" height="650" fill="#ffffff"/>
+<g transform="translate(-220,0)">
+<text x="660" y="30" font-family="Helvetica" font-size="20" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="660" dy="0">3 brokers, 3 Availability Zones, replication factor 3</tspan></text>
+<rect x="240" y="48" width="840" height="52" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="660.0" y="69.80000000000001" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="660.0" dy="0">Producers and consumers (in private subnets)</tspan><tspan x="660.0" dy="18.2">bootstrap list: at least one broker per zone</tspan></text>
+<rect x="240" y="130" width="840" height="425" rx="12" fill="#f9fafb" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="660" y="540" font-family="Helvetica" font-size="13" font-weight="bold" text-anchor="middle" fill="#6b7280"><tspan x="660" dy="0">Amazon MSK cluster: private subnets, TLS only, authentication on</tspan></text>
+<rect x="270" y="145" width="240" height="372" rx="10" fill="#fff" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="390" y="170" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#6b7280"><tspan x="390" dy="0">Availability Zone A</tspan></text>
+<rect x="285" y="186" width="210" height="320" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="390" y="214" font-family="Helvetica" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="390" dy="0">Broker 1</tspan></text>
+<rect x="305" y="232" width="170" height="62" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="390.0" y="259.1" font-family="Helvetica" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="390.0" dy="0">Partition 0</tspan><tspan x="390.0" dy="16.900000000000002">leader</tspan></text>
+<rect x="305" y="312" width="170" height="62" rx="8" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="390.0" y="339.1" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="390.0" dy="0">Partition 1</tspan><tspan x="390.0" dy="16.900000000000002">follower</tspan></text>
+<rect x="305" y="392" width="170" height="62" rx="8" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="390.0" y="419.1" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="390.0" dy="0">Partition 2</tspan><tspan x="390.0" dy="16.900000000000002">follower</tspan></text>
+<line x1="470" y1="100" x2="470.0" y2="173.0" stroke="#2563eb" stroke-width="2"/>
+<polygon points="470,184 464.5,173.0 475.5,173.0" fill="#2563eb"/>
+<rect x="540" y="145" width="240" height="372" rx="10" fill="#fff" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="660" y="170" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#6b7280"><tspan x="660" dy="0">Availability Zone B</tspan></text>
+<rect x="555" y="186" width="210" height="320" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="660" y="214" font-family="Helvetica" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="660" dy="0">Broker 2</tspan></text>
+<rect x="575" y="232" width="170" height="62" rx="8" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="660.0" y="259.1" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="660.0" dy="0">Partition 0</tspan><tspan x="660.0" dy="16.900000000000002">follower</tspan></text>
+<rect x="575" y="312" width="170" height="62" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="660.0" y="339.1" font-family="Helvetica" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="660.0" dy="0">Partition 1</tspan><tspan x="660.0" dy="16.900000000000002">leader</tspan></text>
+<rect x="575" y="392" width="170" height="62" rx="8" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="660.0" y="419.1" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="660.0" dy="0">Partition 2</tspan><tspan x="660.0" dy="16.900000000000002">follower</tspan></text>
+<line x1="740" y1="100" x2="740.0" y2="173.0" stroke="#2563eb" stroke-width="2"/>
+<polygon points="740,184 734.5,173.0 745.5,173.0" fill="#2563eb"/>
+<rect x="810" y="145" width="240" height="372" rx="10" fill="#fff" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="930" y="170" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#6b7280"><tspan x="930" dy="0">Availability Zone C</tspan></text>
+<rect x="825" y="186" width="210" height="320" rx="10" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="930" y="214" font-family="Helvetica" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="930" dy="0">Broker 3</tspan></text>
+<rect x="845" y="232" width="170" height="62" rx="8" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="930.0" y="259.1" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="930.0" dy="0">Partition 0</tspan><tspan x="930.0" dy="16.900000000000002">follower</tspan></text>
+<rect x="845" y="312" width="170" height="62" rx="8" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="930.0" y="339.1" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="930.0" dy="0">Partition 1</tspan><tspan x="930.0" dy="16.900000000000002">follower</tspan></text>
+<rect x="845" y="392" width="170" height="62" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="930.0" y="419.1" font-family="Helvetica" font-size="13" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="930.0" dy="0">Partition 2</tspan><tspan x="930.0" dy="16.900000000000002">leader</tspan></text>
+<line x1="1010" y1="100" x2="1010.0" y2="173.0" stroke="#2563eb" stroke-width="2"/>
+<polygon points="1010,184 1004.5,173.0 1015.5,173.0" fill="#2563eb"/>
+<rect x="240" y="572" width="840" height="62" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+<text x="660.0" y="599.0999999999999" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="660.0" dy="0">Every broker holds a copy of every partition (RF 3 on 3 brokers). With min.insync.replicas=2 and acks=all</tspan><tspan x="660.0" dy="16.900000000000002">one broker can be down (a zone, a patch, a failure) and writes continue; two down and writes are rejected.</tspan></text>
+</g>
+</svg>

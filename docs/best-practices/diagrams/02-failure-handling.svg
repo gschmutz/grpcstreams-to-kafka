@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="520" viewBox="0 0 1060 520" font-family="Helvetica">
+<title>What to do when processing a record fails</title>
+<rect width="1060" height="520" fill="#ffffff"/>
+<text x="530" y="32" font-family="Helvetica" font-size="20" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="530" dy="0">Decide before you write the code what a failure means</tspan></text>
+<rect x="380" y="55" width="300" height="50" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+<text x="530.0" y="85.6" font-family="Helvetica" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="530.0" dy="0">Processing of a record fails</tspan></text>
+<line x1="530" y1="105" x2="190.9" y2="148.6" stroke="#6b7280" stroke-width="2"/>
+<polygon points="180,150 190.2,143.1 191.6,154.1" fill="#6b7280"/>
+<rect x="20" y="150" width="320" height="54" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+<text x="180.0" y="182.95" font-family="Helvetica" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="180.0" dy="0">Transient</tspan></text>
+<text x="180" y="232" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#6b7280" font-style="italic"><tspan x="180" dy="0">database down, HTTP 503,</tspan><tspan x="180" dy="17">timeout</tspan></text>
+<rect x="20" y="268" width="320" height="190" rx="10" fill="#fff" stroke="#b45309" stroke-width="1.5"/>
+<text x="36" y="296" font-family="Helvetica" font-size="14" font-weight="normal" text-anchor="start" fill="#1f2937"><tspan x="36" dy="0">Retry with bounded back-off.</tspan><tspan x="36" dy="20">pause() the partitions and keep</tspan><tspan x="36" dy="20">calling poll(), or you are</tspan><tspan x="36" dy="20">rebalanced.</tspan></text>
+<rect x="36" y="400" width="288" height="44" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+<text x="180.0" y="426.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="180.0" dy="0">Do NOT commit past the record.</tspan></text>
+<line x1="530" y1="105" x2="530.0" y2="139.0" stroke="#6b7280" stroke-width="2"/>
+<polygon points="530,150 524.5,139.0 535.5,139.0" fill="#6b7280"/>
+<rect x="370" y="150" width="320" height="54" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="530.0" y="182.95" font-family="Helvetica" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="530.0" dy="0">Permanent for this record</tspan></text>
+<text x="530" y="232" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#6b7280" font-style="italic"><tspan x="530" dy="0">deserialization error,</tspan><tspan x="530" dy="17">business rule violation</tspan></text>
+<rect x="370" y="268" width="320" height="190" rx="10" fill="#fff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="386" y="296" font-family="Helvetica" font-size="14" font-weight="normal" text-anchor="start" fill="#1f2937"><tspan x="386" dy="0">Write it to the dead-letter topic:</tspan><tspan x="386" dy="20">key, value, topic, partition,</tspan><tspan x="386" dy="20">offset and the error.</tspan></text>
+<rect x="386" y="400" width="288" height="44" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="530.0" y="426.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="530.0" dy="0">Then commit and move on.</tspan></text>
+<line x1="530" y1="105" x2="869.1" y2="148.6" stroke="#6b7280" stroke-width="2"/>
+<polygon points="880,150 868.4,154.1 869.8,143.1" fill="#6b7280"/>
+<rect x="720" y="150" width="320" height="54" rx="8" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+<text x="880.0" y="182.95" font-family="Helvetica" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="880.0" dy="0">Permanent for everything</tspan></text>
+<text x="880" y="232" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#6b7280" font-style="italic"><tspan x="880" dy="0">wrong configuration,</tspan><tspan x="880" dy="17">missing permission</tspan></text>
+<rect x="720" y="268" width="320" height="190" rx="10" fill="#fff" stroke="#b91c1c" stroke-width="1.5"/>
+<text x="736" y="296" font-family="Helvetica" font-size="14" font-weight="normal" text-anchor="start" fill="#1f2937"><tspan x="736" dy="0">Stop the consumer.</tspan><tspan x="736" dy="20">Raise an alert.</tspan><tspan x="736" dy="20">Dead-lettering every record</tspan><tspan x="736" dy="20">would only hide the problem.</tspan></text>
+<rect x="736" y="400" width="288" height="44" rx="8" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+<text x="880.0" y="426.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="880.0" dy="0">Fix, then restart.</tspan></text>
+<text x="530" y="495" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#6b7280"><tspan x="530" dy="0">A poison record that is retried forever stalls its whole partition. A dead-letter topic nobody reads is a slow way to lose data: give it an owner and an alert.</tspan></text>
+</svg>
