@@ -374,7 +374,7 @@ How the latency is measured matters: the clock starts at the *intended* send tim
 
 **Producer settings.** Seven configurations were run 3 times on both setups (linger 5, 20 and 50 ms, each with 64 KB and 256 KB, and no batching). The linger time sets the rate through the ATU Proxy: end to end 150,000, 100,000 and 50,000 messages/s on the laptop (100,000, 100,000 and 50,000 on AWS). The batch size makes no difference, and direct ingest stays at 77,000 to 79,000 messages/s on the laptop and 71,000 to 75,000 on AWS in every batching configuration. No batching reaches only 6,600 messages/s (laptop) and 2,500 (AWS) on direct ingest. The full matrix is in [load-test-results.md](load-test-results.md).
 
-Caveats: the laptop ran with constant background load from security software, so its absolute figures are noisier than AWS; the flat direct-ingest figure suggests the load client was part of the limit (the drain test, which does not use it, is higher); all topics had 3 partitions, which caps the ATU Proxy at 3 streams; the 8-vCPU source machine and 4-vCPU target machine are one hardware combination.
+Caveats: the laptop ran with constant background load from security software, so its absolute figures are noisier than AWS; the direct-ingest figure is a property of that test setup (a second load client lifted its ceiling by only 13 %), not the capacity of the Asset Hub Proxy, and the drain test, which does not use the load client, is higher for a reason that is not resolved; all topics had 3 partitions, which caps the ATU Proxy at 3 streams; the 8-vCPU source machine and 4-vCPU target machine are one hardware combination.
 
 ## 8. Operations
 
