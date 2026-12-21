@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="470" viewBox="0 0 1060 470" font-family="Helvetica">
+<title>acks=all with min.insync.replicas=2 on three replicas</title>
+<rect width="1060" height="470" fill="#ffffff"/>
+<text x="530" y="34" font-family="Helvetica" font-size="20" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="530" dy="0">Replication factor 3, min.insync.replicas=2, producer acks=all</tspan></text>
+<rect x="20" y="60" width="330" height="390" rx="12" fill="#ffffff" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="185" y="92" font-family="Helvetica" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="185" dy="0">All brokers healthy</tspan></text>
+<rect x="125" y="112" width="120" height="44" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="185.0" y="130.1" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="185.0" dy="0">Producer</tspan><tspan x="185.0" dy="16.900000000000002">acks=all</tspan></text>
+<rect x="38" y="215" width="84" height="84" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="80.0" y="244.65" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="80.0" dy="0">Broker 1</tspan><tspan x="80.0" dy="16.900000000000002">Leader</tspan><tspan x="80.0" dy="16.900000000000002">in sync</tspan></text>
+<rect x="143" y="215" width="84" height="84" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="185.0" y="244.65" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="185.0" dy="0">Broker 2</tspan><tspan x="185.0" dy="16.900000000000002">Follower</tspan><tspan x="185.0" dy="16.900000000000002">in sync</tspan></text>
+<rect x="248" y="215" width="84" height="84" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="290.0" y="244.65" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="290.0" dy="0">Broker 3</tspan><tspan x="290.0" dy="16.900000000000002">Follower</tspan><tspan x="290.0" dy="16.900000000000002">in sync</tspan></text>
+<line x1="185" y1="156" x2="89.7" y2="207.8" stroke="#2563eb" stroke-width="2"/>
+<polygon points="80,213 87.0,202.9 92.3,212.6" fill="#2563eb"/>
+<line x1="122" y1="257" x2="132.0" y2="257.0" stroke="#15803d" stroke-width="2"/>
+<polygon points="143,257 132.0,262.5 132.0,251.5" fill="#15803d"/>
+<line x1="227" y1="257" x2="237.0" y2="257.0" stroke="#15803d" stroke-width="2"/>
+<polygon points="248,257 237.0,262.5 237.0,251.5" fill="#15803d"/>
+<text x="185" y="328" font-family="Helvetica" font-size="14" font-weight="normal" text-anchor="middle" fill="#6b7280"><tspan x="185" dy="0">3 in-sync replicas (needs 2)</tspan></text>
+<rect x="40" y="345" width="290" height="90" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="185.0" y="385.5" font-family="Helvetica" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="185.0" dy="0">Write succeeds.</tspan><tspan x="185.0" dy="19.5">On 3 copies when acknowledged.</tspan></text>
+<rect x="370" y="60" width="330" height="390" rx="12" fill="#ffffff" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="535" y="92" font-family="Helvetica" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="535" dy="0">One broker down</tspan></text>
+<rect x="475" y="112" width="120" height="44" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="535.0" y="130.1" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="535.0" dy="0">Producer</tspan><tspan x="535.0" dy="16.900000000000002">acks=all</tspan></text>
+<rect x="388" y="215" width="84" height="84" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="430.0" y="244.65" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="430.0" dy="0">Broker 1</tspan><tspan x="430.0" dy="16.900000000000002">Leader</tspan><tspan x="430.0" dy="16.900000000000002">in sync</tspan></text>
+<rect x="493" y="215" width="84" height="84" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="535.0" y="244.65" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="535.0" dy="0">Broker 2</tspan><tspan x="535.0" dy="16.900000000000002">Follower</tspan><tspan x="535.0" dy="16.900000000000002">in sync</tspan></text>
+<rect x="598" y="215" width="84" height="84" rx="8" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="640.0" y="253.10000000000002" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="640.0" dy="0">Broker 3</tspan><tspan x="640.0" dy="16.900000000000002">DOWN</tspan></text>
+<line x1="535" y1="156" x2="439.7" y2="207.8" stroke="#2563eb" stroke-width="2"/>
+<polygon points="430,213 437.0,202.9 442.3,212.6" fill="#2563eb"/>
+<line x1="472" y1="257" x2="482.0" y2="257.0" stroke="#15803d" stroke-width="2"/>
+<polygon points="493,257 482.0,262.5 482.0,251.5" fill="#15803d"/>
+<line x1="577.0" y1="257.0" x2="584.0" y2="257.0" stroke="#b91c1c" stroke-width="1.5"/>
+<line x1="589.0" y1="257.0" x2="596.0" y2="257.0" stroke="#b91c1c" stroke-width="1.5"/>
+<text x="535" y="328" font-family="Helvetica" font-size="14" font-weight="normal" text-anchor="middle" fill="#6b7280"><tspan x="535" dy="0">2 in-sync replicas (needs 2)</tspan></text>
+<rect x="390" y="345" width="290" height="90" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="535.0" y="385.5" font-family="Helvetica" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="535.0" dy="0">Write still succeeds.</tspan><tspan x="535.0" dy="19.5">On 2 copies when acknowledged.</tspan></text>
+<rect x="720" y="60" width="330" height="390" rx="12" fill="#ffffff" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="885" y="92" font-family="Helvetica" font-size="17" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="885" dy="0">Two brokers down</tspan></text>
+<rect x="825" y="112" width="120" height="44" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="885.0" y="130.1" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="885.0" dy="0">Producer</tspan><tspan x="885.0" dy="16.900000000000002">acks=all</tspan></text>
+<rect x="738" y="215" width="84" height="84" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="780.0" y="244.65" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="780.0" dy="0">Broker 1</tspan><tspan x="780.0" dy="16.900000000000002">Leader</tspan><tspan x="780.0" dy="16.900000000000002">in sync</tspan></text>
+<rect x="843" y="215" width="84" height="84" rx="8" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="885.0" y="253.10000000000002" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="885.0" dy="0">Broker 2</tspan><tspan x="885.0" dy="16.900000000000002">DOWN</tspan></text>
+<rect x="948" y="215" width="84" height="84" rx="8" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="990.0" y="253.10000000000002" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="990.0" dy="0">Broker 3</tspan><tspan x="990.0" dy="16.900000000000002">DOWN</tspan></text>
+<line x1="885" y1="156" x2="789.7" y2="207.8" stroke="#2563eb" stroke-width="2"/>
+<polygon points="780,213 787.0,202.9 792.3,212.6" fill="#2563eb"/>
+<line x1="822.0" y1="257.0" x2="829.0" y2="257.0" stroke="#b91c1c" stroke-width="1.5"/>
+<line x1="834.0" y1="257.0" x2="841.0" y2="257.0" stroke="#b91c1c" stroke-width="1.5"/>
+<line x1="927.0" y1="257.0" x2="934.0" y2="257.0" stroke="#b91c1c" stroke-width="1.5"/>
+<line x1="939.0" y1="257.0" x2="946.0" y2="257.0" stroke="#b91c1c" stroke-width="1.5"/>
+<text x="885" y="328" font-family="Helvetica" font-size="14" font-weight="normal" text-anchor="middle" fill="#6b7280"><tspan x="885" dy="0">1 in-sync replica (needs 2)</tspan></text>
+<rect x="740" y="345" width="290" height="90" rx="8" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+<text x="885.0" y="375.75" font-family="Helvetica" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="885.0" dy="0">Write is rejected:</tspan><tspan x="885.0" dy="19.5">NotEnoughReplicas.</tspan><tspan x="885.0" dy="19.5">Nothing is acknowledged.</tspan></text>
+</svg>

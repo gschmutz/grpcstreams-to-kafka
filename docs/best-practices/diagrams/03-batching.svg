@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="560" viewBox="0 0 1060 560" font-family="Helvetica">
+<title>One request per record versus batching</title>
+<rect width="1060" height="560" fill="#ffffff"/>
+<text x="530" y="32" font-family="Helvetica" font-size="20" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="530" dy="0">Why batching decides producer throughput</tspan></text>
+<rect x="20" y="55" width="500" height="360" rx="12" fill="#fff" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="270" y="85" font-family="Helvetica" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="270" dy="0">No batching (linger.ms=0, batch.size=0)</tspan></text>
+<rect x="40" y="150" width="110" height="190" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="95.0" y="250.25" font-family="Helvetica" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="95.0" dy="0">Producer</tspan></text>
+<rect x="390" y="150" width="110" height="190" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+<text x="445.0" y="240.5" font-family="Helvetica" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="445.0" dy="0">Broker</tspan><tspan x="445.0" dy="19.5">partition</tspan></text>
+<line x1="150" y1="165" x2="377.0" y2="165.0" stroke="#b91c1c" stroke-width="2"/>
+<polygon points="388,165 377.0,170.5 377.0,159.5" fill="#b91c1c"/>
+<line x1="150" y1="194" x2="377.0" y2="194.0" stroke="#b91c1c" stroke-width="2"/>
+<polygon points="388,194 377.0,199.5 377.0,188.5" fill="#b91c1c"/>
+<line x1="150" y1="223" x2="377.0" y2="223.0" stroke="#b91c1c" stroke-width="2"/>
+<polygon points="388,223 377.0,228.5 377.0,217.5" fill="#b91c1c"/>
+<line x1="150" y1="252" x2="377.0" y2="252.0" stroke="#b91c1c" stroke-width="2"/>
+<polygon points="388,252 377.0,257.5 377.0,246.5" fill="#b91c1c"/>
+<line x1="150" y1="281" x2="377.0" y2="281.0" stroke="#b91c1c" stroke-width="2"/>
+<polygon points="388,281 377.0,286.5 377.0,275.5" fill="#b91c1c"/>
+<line x1="150" y1="310" x2="377.0" y2="310.0" stroke="#b91c1c" stroke-width="2"/>
+<polygon points="388,310 377.0,315.5 377.0,304.5" fill="#b91c1c"/>
+<text x="270" y="130" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#b91c1c"><tspan x="270" dy="0">6 records = 6 requests, 6 round trips</tspan></text>
+<text x="270" y="365" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#6b7280"><tspan x="270" dy="0">Each request pays the full cost: network round trip,</tspan></text>
+<text x="270" y="383" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#6b7280"><tspan x="270" dy="0">broker work and the wait for the followers (acks=all).</tspan></text>
+<rect x="540" y="55" width="500" height="360" rx="12" fill="#fff" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="790" y="85" font-family="Helvetica" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="790" dy="0">Batching (linger.ms=5 or more)</tspan></text>
+<rect x="560" y="150" width="110" height="190" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="615.0" y="250.25" font-family="Helvetica" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="615.0" dy="0">Producer</tspan></text>
+<rect x="910" y="150" width="110" height="190" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5"/>
+<text x="965.0" y="240.5" font-family="Helvetica" font-size="15" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="965.0" dy="0">Broker</tspan><tspan x="965.0" dy="19.5">partition</tspan></text>
+<rect x="690" y="190" width="130" height="110" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="755" y="182" font-family="Helvetica" font-size="12" font-weight="bold" text-anchor="middle" fill="#15803d"><tspan x="755" dy="0">one batch per partition</tspan></text>
+<rect x="703" y="205" width="30" height="34" rx="4" fill="#fff" stroke="#15803d" stroke-width="1.5"/>
+<rect x="741" y="205" width="30" height="34" rx="4" fill="#fff" stroke="#15803d" stroke-width="1.5"/>
+<rect x="779" y="205" width="30" height="34" rx="4" fill="#fff" stroke="#15803d" stroke-width="1.5"/>
+<rect x="703" y="249" width="30" height="34" rx="4" fill="#fff" stroke="#15803d" stroke-width="1.5"/>
+<rect x="741" y="249" width="30" height="34" rx="4" fill="#fff" stroke="#15803d" stroke-width="1.5"/>
+<rect x="779" y="249" width="30" height="34" rx="4" fill="#fff" stroke="#15803d" stroke-width="1.5"/>
+<line x1="672" y1="245" x2="677.0" y2="245.0" stroke="#15803d" stroke-width="2"/>
+<polygon points="688,245 677.0,250.5 677.0,239.5" fill="#15803d"/>
+<line x1="822" y1="245" x2="897.0" y2="245.0" stroke="#15803d" stroke-width="2"/>
+<polygon points="908,245 897.0,250.5 897.0,239.5" fill="#15803d"/>
+<text x="790" y="130" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#15803d"><tspan x="790" dy="0">6 records = 1 request, 1 round trip</tspan></text>
+<text x="790" y="365" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#6b7280"><tspan x="790" dy="0">The producer waits up to linger.ms, or until the batch</tspan></text>
+<text x="790" y="383" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#6b7280"><tspan x="790" dy="0">is full (batch.size), then sends it in one request.</tspan></text>
+<rect x="20" y="435" width="500" height="105" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+<text x="270.0" y="466.7" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="270.0" dy="0">Measured in our load test (same durability):</tspan><tspan x="270.0" dy="16.900000000000002">laptop: about 6,600 msg/s without batching,</tspan><tspan x="270.0" dy="16.900000000000002">about 77,000 to 79,000 msg/s with batching.</tspan><tspan x="270.0" dy="16.900000000000002">Two AWS machines: about 2,500 against 71,000 to 74,000.</tspan></text>
+<rect x="540" y="435" width="500" height="105" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="790.0" y="466.7" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="790.0" dy="0">If you wait for acknowledgements with a window:</tspan><tspan x="790.0" dy="16.900000000000002">rate  &lt;=  records in flight / latency</tspan><tspan x="790.0" dy="16.900000000000002">1,000 in flight / 0.05 s  =  20,000 msg/s per stream</tspan><tspan x="790.0" dy="16.900000000000002">A larger linger.ms adds to the latency.</tspan></text>
+</svg>

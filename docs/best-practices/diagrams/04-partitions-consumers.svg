@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1060" height="470" viewBox="0 0 1060 470" font-family="Helvetica">
+<title>Partitions limit consumer parallelism</title>
+<rect width="1060" height="470" fill="#ffffff"/>
+<text x="530" y="32" font-family="Helvetica" font-size="20" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="530" dy="0">One partition is read by exactly one consumer of a group</tspan></text>
+<rect x="20" y="55" width="330" height="405" rx="12" fill="#fff" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="185" y="88" font-family="Helvetica" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="185" dy="0">1 consumer, 3 partitions</tspan></text>
+<rect x="40" y="130" width="100" height="48" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="90.0" y="158.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="90.0" dy="0">Partition 0</tspan></text>
+<rect x="40" y="200" width="100" height="48" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="90.0" y="228.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="90.0" dy="0">Partition 1</tspan></text>
+<rect x="40" y="270" width="100" height="48" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="90.0" y="298.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="90.0" dy="0">Partition 2</tspan></text>
+<rect x="230" y="200" width="100" height="48" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="280.0" y="228.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="280.0" dy="0">Consumer 1</tspan></text>
+<line x1="140" y1="154" x2="218.7" y2="204.1" stroke="#15803d" stroke-width="2"/>
+<polygon points="228,210 215.8,208.7 221.7,199.5" fill="#15803d"/>
+<line x1="140" y1="224" x2="217.0" y2="224.0" stroke="#15803d" stroke-width="2"/>
+<polygon points="228,224 217.0,229.5 217.0,218.5" fill="#15803d"/>
+<line x1="140" y1="294" x2="218.7" y2="243.9" stroke="#15803d" stroke-width="2"/>
+<polygon points="228,238 221.7,248.5 215.8,239.3" fill="#15803d"/>
+<rect x="35" y="398" width="300" height="48" rx="8" fill="#fef3c7" stroke="#b45309" stroke-width="1.5"/>
+<text x="185.0" y="418.1" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="185.0" dy="0">Works, but one consumer does everything.</tspan><tspan x="185.0" dy="16.900000000000002">Lag grows if it is too slow.</tspan></text>
+<rect x="370" y="55" width="330" height="405" rx="12" fill="#fff" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="535" y="88" font-family="Helvetica" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="535" dy="0">3 consumers, 3 partitions</tspan></text>
+<rect x="390" y="130" width="100" height="48" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="440.0" y="158.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="440.0" dy="0">Partition 0</tspan></text>
+<rect x="390" y="200" width="100" height="48" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="440.0" y="228.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="440.0" dy="0">Partition 1</tspan></text>
+<rect x="390" y="270" width="100" height="48" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="440.0" y="298.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="440.0" dy="0">Partition 2</tspan></text>
+<rect x="580" y="130" width="100" height="48" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="630.0" y="158.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="630.0" dy="0">Consumer 1</tspan></text>
+<rect x="580" y="200" width="100" height="48" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="630.0" y="228.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="630.0" dy="0">Consumer 2</tspan></text>
+<rect x="580" y="270" width="100" height="48" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="630.0" y="298.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="630.0" dy="0">Consumer 3</tspan></text>
+<line x1="490" y1="154" x2="567.0" y2="154.0" stroke="#15803d" stroke-width="2"/>
+<polygon points="578,154 567.0,159.5 567.0,148.5" fill="#15803d"/>
+<line x1="490" y1="224" x2="567.0" y2="224.0" stroke="#15803d" stroke-width="2"/>
+<polygon points="578,224 567.0,229.5 567.0,218.5" fill="#15803d"/>
+<line x1="490" y1="294" x2="567.0" y2="294.0" stroke="#15803d" stroke-width="2"/>
+<polygon points="578,294 567.0,299.5 567.0,288.5" fill="#15803d"/>
+<rect x="385" y="398" width="300" height="48" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="535.0" y="426.55" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="535.0" dy="0">Maximum parallelism: one partition each.</tspan></text>
+<rect x="720" y="55" width="330" height="405" rx="12" fill="#fff" stroke="#9ca3af" stroke-width="1.5"/>
+<text x="885" y="88" font-family="Helvetica" font-size="16" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="885" dy="0">4 consumers, 3 partitions</tspan></text>
+<rect x="740" y="130" width="100" height="48" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="790.0" y="158.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="790.0" dy="0">Partition 0</tspan></text>
+<rect x="740" y="200" width="100" height="48" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="790.0" y="228.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="790.0" dy="0">Partition 1</tspan></text>
+<rect x="740" y="270" width="100" height="48" rx="8" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5"/>
+<text x="790.0" y="298.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="790.0" dy="0">Partition 2</tspan></text>
+<rect x="930" y="130" width="100" height="48" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="980.0" y="158.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="980.0" dy="0">Consumer 1</tspan></text>
+<rect x="930" y="200" width="100" height="48" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="980.0" y="228.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="980.0" dy="0">Consumer 2</tspan></text>
+<rect x="930" y="270" width="100" height="48" rx="8" fill="#dcfce7" stroke="#15803d" stroke-width="1.5"/>
+<text x="980.0" y="298.9" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="980.0" dy="0">Consumer 3</tspan></text>
+<rect x="930" y="340" width="100" height="48" rx="8" fill="#f3f4f6" stroke="#6b7280" stroke-width="1.5" stroke-dasharray="6,4"/>
+<text x="980.0" y="359.79999999999995" font-family="Helvetica" font-size="14" font-weight="bold" text-anchor="middle" fill="#1f2937"><tspan x="980.0" dy="0">Consumer 4</tspan><tspan x="980.0" dy="18.2">idle</tspan></text>
+<line x1="840" y1="154" x2="917.0" y2="154.0" stroke="#15803d" stroke-width="2"/>
+<polygon points="928,154 917.0,159.5 917.0,148.5" fill="#15803d"/>
+<line x1="840" y1="224" x2="917.0" y2="224.0" stroke="#15803d" stroke-width="2"/>
+<polygon points="928,224 917.0,229.5 917.0,218.5" fill="#15803d"/>
+<line x1="840" y1="294" x2="917.0" y2="294.0" stroke="#15803d" stroke-width="2"/>
+<polygon points="928,294 917.0,299.5 917.0,288.5" fill="#15803d"/>
+<rect x="735" y="398" width="300" height="48" rx="8" fill="#fee2e2" stroke="#b91c1c" stroke-width="1.5"/>
+<text x="885.0" y="418.1" font-family="Helvetica" font-size="13" font-weight="normal" text-anchor="middle" fill="#1f2937"><tspan x="885.0" dy="0">The 4th consumer is idle.</tspan><tspan x="885.0" dy="16.900000000000002">More partitions are needed to scale.</tspan></text>
+</svg>
