@@ -60,9 +60,25 @@ Run-to-run spread is shown as median (min to max) over the three repeats.
 - **No loss anywhere.** Every drain and every direct ingest run has 0 missing and 0 duplicated records. The latency tests report records "missing" only in runs whose last stage overloaded the pipeline (linger.ms 50 and no batching); there the records were still queued when the 60 s wait ended. Nothing was re-read afterwards, so "still queued" is the likely reading, not a verified one.
 - **`batch.size` makes no difference between 64 KB and 256 KB.** Telemetry messages are 69 bytes, so a batch holds far less than 64 KB before the linger time ends. The two sizes agree within the run-to-run spread in every column.
 - **`linger.ms` decides the path through the ATU Proxy.** The drain rate falls from about 180,000 (laptop) or 135,000 (AWS) msg/s at 5 ms, to about 128,000 or 121,000 at 20 ms, to about 55,000 or 58,000 at 50 ms. The end-to-end rate falls from 150,000 or 100,000 to 100,000 to 50,000 msg/s. The p50 latency at low rates grows with the linger time (about 10, 18 and 33 ms). A plausible cause, not tested: the ATU Proxy allows 1,000 unacknowledged records per stream and each Ack waits for the producer batch, so one stream moves at most about 1,000 / `linger.ms` records per second (20,000 at 50 ms, 60,000 for the 3 source partitions). The numbers at 50 ms (55,000 to 58,000) fit this.
-- **Direct ingest does not depend on any of the settings that batch.** It sustains 77,000 to 79,000 msg/s on the laptop and 71,000 to 75,000 on AWS for all six batching configurations, with a very small spread on the laptop. The flat figure suggests a different limit, probably the Load client, as the first series already suspected; the drain test, which does not use that client, reaches 180,000 msg/s.
+- **Direct ingest does not depend on any of the settings that batch.** It sustains 77,000 to 79,000 msg/s on the laptop and 71,000 to 75,000 on AWS for all six batching configurations, with a very small spread on the laptop. The flat figure points to a limit that does not depend on the producer settings. The first guess, the Load client, was tested and mostly ruled out (see the two-client test below); the drain test, which does not use that client, reaches 180,000 msg/s on the laptop, and why the two paths differ is not resolved.
 - **No batching is unusable for this workload.** One request per record gives 6,600 msg/s direct ingest and 11,000 msg/s drain on the laptop, and 2,500 msg/s on AWS. On AWS the cause is probably the network round trip plus replication per request; this was not tested. The default (5 ms) or lower is the better choice for the ATU path; a larger linger costs throughput through the ATU Proxy without helping direct ingest.
 - **The laptop is faster than the two machines for drain and end to end at 5 ms** (180,000 against 135,000 drain; 150,000 against 100,000 end to end), as expected when no network is involved. At 20 and 50 ms the two are close, because the cap there comes from the linger time.
+
+## Is the Load client the limit of direct ingest? Two-client test (laptop)
+
+The direct ingest figure is lower than the drain and end-to-end figures. To test whether the Load client (it builds a Protobuf message and timestamps every send) is the limit, the direct ingest test was run on the laptop with one client (16 streams) and with two clients at the same time (8 streams each), against one Asset Hub Proxy at the default settings. Script: `infra/scripts/loadtest-twoclients.sh`.
+
+| Test | One client, 16 streams | Two clients, 8 streams each |
+|---|---|---|
+| Closed-loop ceiling | 111,090 msg/s | 62,638 + 63,038 = 125,676 msg/s (+13 %) |
+| Open loop, 60,000 msg/s in total | pass, p99 71 ms and 63 ms (2 runs) | fail, p50 207 and 185 ms, p99 921 and 765 ms (2 runs) |
+| Open loop, 80,000 msg/s | fail, p99 260 and 237 ms | not reached (the ramp stops at the first failing stage) |
+
+- A second client lifts the closed-loop ceiling by only 13 %, so the Load client is not the main limit of the direct ingest test.
+- One client passes 60,000 msg/s and fails 80,000 msg/s at the 100 ms limit; the direct ingest figures in the tables above (77,000 to 79,000 msg/s) lie in this range, close to the knee where p99 rises quickly.
+- Two clients at 30,000 msg/s each failed the first stage with a p99 of 765 to 921 ms, in both runs, although one client passes the same total rate with a p99 of 63 to 71 ms. This is not explained (two HTTP/2 connections instead of one, and two JVMs on the same laptop, are untested guesses).
+- The first run of the open-loop part overlapped with editing a file on the laptop, so it was repeated with nothing else running; the repeat gives the same result.
+- Conclusion: the direct ingest limit seems to lie in the Asset Hub Proxy and Kafka path on the shared laptop. Treat the direct ingest figure as a property of this test setup, not as the capacity of the Asset Hub Proxy. Why the ATU path reaches 183,000 msg/s on a drain, above the direct closed-loop ceiling of about 111,000 msg/s, was not resolved.
 
 ## Gaps and caveats
 

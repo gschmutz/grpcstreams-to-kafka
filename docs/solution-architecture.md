@@ -1,7 +1,7 @@
 # Solution architecture: moving data between Kafka clusters reliably and at high throughput
 
 Audience: technical architects and product owners.
-Status: describes the implementation on `main`. Figures come from the load tests in [archive/load-test-results-2026-12.md](archive/load-test-results-2026-12.md).
+Status: describes the implementation on `main`. Figures come from the load tests in [load-test-results.md](load-test-results.md).
 
 ## 1. At a glance (for product owners)
 
@@ -16,7 +16,7 @@ Status: describes the implementation on `main`. Figures come from the load tests
 | Bad records do not block good ones | Records that can never succeed go to a dead-letter topic | Someone has to look at the dead-letter topic |
 | A stuck bridge is visible | Health turns DOWN after 2 minutes without progress | None |
 
-**How fast.** On one shared laptop the bridge drained a backlog at about **175,000 messages/s** and sustained **100,000 messages/s** with a p99 end-to-end latency of **40 ms** (limit: 200 ms), with no record lost in 13 million. A capacity figure for production needs separate machines; treat these numbers as a lower bound.
+**How fast.** At the default producer settings the bridge drained a 5,000,000-message backlog at about **183,000 messages/s** on one shared laptop and sustained **100,000 to 150,000 messages/s** end to end (p99 of 19 ms at 100,000; limit: 200 ms). On two AWS machines it sustained **100,000 messages/s** at a p99 of 18 ms. No record was lost in any drain or direct ingest test of the 42 runs. A capacity figure for production needs production-like hardware; treat these numbers as a lower bound.
 
 **What is not covered yet.** TLS and authentication, a load-balanced Asset Hub Proxy, JSON schema evolution on the source, exactly-once delivery.
 
@@ -283,12 +283,11 @@ ingest:
 
 | Setting | Effect measured in the load tests |
 |---|---|
-| Batching on (linger 5 ms, 64 KB) against `batch.size=0` | about 82,000 against 6,600 messages/s, **12 times** |
-| lz4 against zstd | indistinguishable, about 82,500 messages/s |
-| Linger 10 ms against 5 ms | slightly better and more stable |
-| 6 partitions against 3 | about 5 % higher ceiling, but batches half the size at linger 5 ms |
+| Batching on (linger 5 ms, 64 KB) against no batching | direct ingest about 79,000 against 6,600 messages/s on the laptop, **12 times** (two AWS machines: 73,000 against 2,500) |
+| `batch.size` 64 KB against 256 KB | indistinguishable: the 69-byte telemetry messages never fill a batch before the linger time ends |
+| Linger 5, 20 and 50 ms | drain 183,000, 128,000 and 55,000 messages/s on the laptop (135,000, 121,000 and 58,000 on AWS); direct ingest unchanged at 77,000 to 79,000 |
 
-**Cost:** memory for up to 1,000 records per stream and a few milliseconds of added latency from the linger.
+**Cost:** memory for up to 1,000 records per stream and the linger time as added latency. A longer linger also lowers the rate through the ATU Proxy: each Ack waits for the batch, so one stream moves at most about 1,000 / linger records per second (a plausible cause that fits the measurements, not tested separately).
 
 > **A lesson from the load test.** The first ATU drain run reached only 30,000 messages/s, almost exactly 3 streams times 10,000. A paused partition was only resumed on the next poll-loop iteration, which waited up to 100 ms while every partition was paused: 1,000 records per stream per 100 ms. Polling for 2 ms while any partition is paused took the drain to about 175,000 messages/s. The loss check was clean before and after, so it was a pure throughput bug, and `AtuProxyIT#aFullStreamResumesPromptlyWhenAcksFreeSlots` now guards against it.
 
@@ -354,26 +353,28 @@ sequenceDiagram
 
 ## 7. Performance
 
-All figures from [archive/load-test-results-2026-12.md](archive/load-test-results-2026-12.md), measured on one shared laptop with Kafka (3 brokers), both proxies and the load client on the same machine. Settings are the defaults above.
+All figures from [load-test-results.md](load-test-results.md): the median of 3 runs at the default settings (linger 5 ms, 64 KB, lz4), on one shared laptop (Kafka with 3 brokers, both proxies and the load client on the same machine) and on two AWS Lightsail machines (source cluster, ATU Proxy and load client on one; Asset Hub Proxy and target cluster on the other).
 
-| Test | Result |
-|---|---|
-| Asset Hub Proxy alone, telemetry-sized message (69 B Protobuf), 4 streams | Sustainable 81,902 messages/s, ceiling 101,586 messages/s |
-| ATU Proxy drain, 5,000,000 pre-filled records, 3 streams | 174,000 to 180,000 messages/s steady rate, 0 lost |
-| End-to-end latency, intended send time to record in `ingest-events` | below |
+| Test | One laptop | Two AWS machines |
+|---|---|---|
+| Asset Hub Proxy alone, telemetry-sized message (69 B Protobuf), 16 streams | Sustainable 78,859 messages/s | Sustainable 73,080 messages/s |
+| ATU Proxy drain, 5,000,000 pre-filled records, 3 streams | 183,460 messages/s steady rate, 0 lost | 134,584 messages/s steady rate, 0 lost |
+| End-to-end latency, intended send time to record in `ingest-events` | Highest passing rate 150,000 messages/s in 2 of 3 runs (100,000 in the third) | Highest passing rate 100,000 messages/s in all 3 runs |
 
-| Target (msg/s) | p50 ms | p90 ms | p99 ms | p99.9 ms | Result |
-|---|---|---|---|---|---|
-| 25,000 | 9.6 | 13.0 | 36.3 | 43.7 | pass |
-| 50,000 | 9.8 | 13.2 | 36.3 | 42.3 | pass |
-| 100,000 | 10.0 | 13.7 | 39.8 | 46.8 | pass |
-| 150,000 | 16.3 | 203.1 | 310.8 | 321.8 | fail |
+| Target (msg/s) | Laptop p50 ms | Laptop p99 ms | Laptop result | AWS p50 ms | AWS p99 ms | AWS result |
+|---|---|---|---|---|---|---|
+| 25,000 | 9.7 | 18.6 | pass | 9.7 | 14.8 | pass |
+| 50,000 | 10.0 | 18.0 | pass | 10.1 | 15.6 | pass |
+| 100,000 | 10.0 | 18.5 | pass | 11.3 | 17.9 | pass |
+| 150,000 | 8.6 | 152.7 | pass in 2 of 3 runs | 8,040 | 12,763 | fail |
 
-Pass means p99 at or below 200 ms, at least 95 % of the target rate produced, and every record delivered. The highest sustainable rate end to end is therefore **100,000 messages/s**; at 150,000 a queue builds up because the pipeline is close to its ceiling. Over all stages 13,000,600 records were produced and 13,000,600 distinct records arrived, with none missing.
+Pass means p99 at or below 200 ms, at least 95 % of the target rate produced, and every record delivered. At 150,000 messages/s a queue builds up on the two machines because the pipeline is close to its ceiling. In each of the six default-setting latency runs 13,000,600 records were produced and 13,000,600 distinct records arrived, with none missing.
 
 How the latency is measured matters: the clock starts at the *intended* send time of each record (open-loop pacing), so a stalled pipeline cannot hide its delay (no coordinated omission), and the test reads `ingest-events` back and matches each record by its message id.
 
-Caveats: one laptop means all components compete for CPUs; the drain ceiling is above the direct test ceiling, which suggests the load client was part of the earlier limit. Neither has been tested on separate machines.
+**Producer settings.** Seven configurations were run 3 times on both setups (linger 5, 20 and 50 ms, each with 64 KB and 256 KB, and no batching). The linger time sets the rate through the ATU Proxy: end to end 150,000, 100,000 and 50,000 messages/s on the laptop (100,000, 100,000 and 50,000 on AWS). The batch size makes no difference, and direct ingest stays at 77,000 to 79,000 messages/s on the laptop and 71,000 to 75,000 on AWS in every batching configuration. No batching reaches only 6,600 messages/s (laptop) and 2,500 (AWS) on direct ingest. The full matrix is in [load-test-results.md](load-test-results.md).
+
+Caveats: the laptop ran with constant background load from security software, so its absolute figures are noisier than AWS; the direct-ingest figure is a property of that test setup (a second load client lifted its ceiling by only 13 %), not the capacity of the Asset Hub Proxy, and the drain test, which does not use the load client, is higher for a reason that is not resolved; all topics had 3 partitions, which caps the ATU Proxy at 3 streams; the 8-vCPU source machine and 4-vCPU target machine are one hardware combination.
 
 ## 8. Operations
 
@@ -415,7 +416,7 @@ Caveats: one laptop means all components compete for CPUs; the drain ceiling is 
 | One Asset Hub Proxy instance | Single point of failure for the write path; the ATU Proxy retries, so an outage delays but does not lose data | A load-balanced Asset Hub Proxy is out of scope for now; the stream restart logic already tolerates reconnects |
 | No TLS or authentication on gRPC or Kafka | Not production-ready outside a trusted network | Out of scope; the Kafka consumer and producer settings are pass-through maps |
 | JSON schema evolution on the source | An unknown or changed field can send records to the dead-letter topic | The mapper ignores unknown fields and requires `assetUuid`, `idx`, `value`, `timestamp`; schema evolution is out of scope |
-| Performance measured on one laptop | The absolute figures will move on real hardware | Repeat `atu-latency` with the components on separate machines |
+| Performance measured on a laptop and on two machines in one availability zone | The absolute figures will move on production hardware and network | Repeat the drain, latency and ingest tests on a production-like setup |
 | Unlimited retries | A long target outage stalls the source partitions | Health DOWN after 2 minutes; retention on the Source topic (2 h in the test setup) must exceed the longest outage you want to survive |
 
 ## 11. Decision log
