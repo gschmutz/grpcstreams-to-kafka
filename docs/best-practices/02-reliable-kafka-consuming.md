@@ -166,7 +166,7 @@ On MSK, brokers are patched, resized and upgraded one at a time (page 05), which
 
 | Setting | AWS recommendation | Note |
 |---|---|---|
-| `session.timeout.ms` / `heartbeat.interval.ms` | 60 s / 10 s for most use cases, and longer than the application's start-up time. | Classic group protocol. The default in section 2 is 45 s. |
+| `session.timeout.ms` / `heartbeat.interval.ms` | 60 s / 10 s for most use cases, and longer than the application's start-up time. | Classic group protocol. The Kafka client default is 45 s. |
 | `group.instance.id` | A distinct value per instance (host name or pod id). | Static membership: makes behaviour deterministic and logs easier to correlate (section 4). |
 | `partition.assignment.strategy` | `StickyAssignor` or `CooperativeStickyAssignor`. | Fewer partitions move during a rebalance. |
 | `group.initial.rebalance.delay.ms` (broker setting) | About the average deployment time. | Stops a rolling deployment from causing continual rebalances. |
