@@ -91,7 +91,7 @@ With the Asset Hub Proxy running, each stage writes JSON to `atu-data` at a fixe
 
 ## Serialization: with or without Schema Registry
 
-`ingest.kafka.serialization` selects how the Protobuf message becomes the Kafka record value:
+`assethub.kafka.serialization` selects how the Protobuf message becomes the Kafka record value:
 
 | Value | Record value | Needs Schema Registry |
 |---|---|---|
@@ -99,7 +99,7 @@ With the Asset Hub Proxy running, each stage writes JSON to `atu-data` at a fixe
 | `plain` | the bare Protobuf bytes | no |
 
 ```bash
-java -jar asset-hub-proxy/target/asset-hub-proxy-0.1.0-SNAPSHOT.jar --ingest.kafka.serialization=plain
+java -jar asset-hub-proxy/target/asset-hub-proxy-0.1.0-SNAPSHOT.jar --assethub.kafka.serialization=plain
 ```
 
 `plain` gives smaller records and removes the registry dependency, but consumers must know the schema out of band and nothing checks schema compatibility. Everything else (Acks, batching, durability, metrics) is identical. The two publishers are `SchemaRegistryKafkaPublisher` and `PlainProtobufKafkaPublisher`, both built on `AbstractKafkaPublisher`.
@@ -116,5 +116,5 @@ curl -s localhost:8080/actuator/prometheus | grep -E 'kafka_producer_(batch_size
 
 1. Add the message to a new `.proto` file in `asset-hub-proxy-proto/src/main/proto/ingest/`, imported by `ingest.proto` (mark the Kafka key field with `[(ingest.kafka_key) = true]`)
    and to the `payload` oneof in `ingest.proto`.
-2. Map its full name to a topic in `ingest.topics` (`asset-hub-proxy/src/main/resources/application.yml`).
+2. Map its full name to a topic in `assethub.topics` (`asset-hub-proxy/src/main/resources/application.yml`).
 3. Add the topic to `infra/scripts/jikkou/topics-spec.yml`.

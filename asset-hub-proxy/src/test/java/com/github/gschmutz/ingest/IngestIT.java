@@ -26,7 +26,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /** Happy path and validation against a real Kafka and Schema Registry. The in-flight limit is deliberately tiny. */
-@SpringBootTest(properties = "ingest.max-in-flight=10")
+@SpringBootTest(properties = "assethub.max-in-flight=10")
 class IngestIT {
 
     private static final int PORT = TestInfra.freePort();
@@ -38,8 +38,8 @@ class IngestIT {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.grpc.server.port", () -> PORT);
-        registry.add("ingest.kafka.bootstrap-servers", TestInfra::bootstrapServers);
-        registry.add("ingest.kafka.schema-registry-url", TestInfra::schemaRegistryUrl);
+        registry.add("assethub.kafka.bootstrap-servers", TestInfra::bootstrapServers);
+        registry.add("assethub.kafka.schema-registry-url", TestInfra::schemaRegistryUrl);
     }
 
     @BeforeAll

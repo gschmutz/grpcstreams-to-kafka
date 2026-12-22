@@ -9,12 +9,12 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
 /**
- * Publishing without Schema Registry ({@code ingest.kafka.serialization=plain}): the record value is the bare
+ * Publishing without Schema Registry ({@code assethub.kafka.serialization=plain}): the record value is the bare
  * Protobuf encoding of the message, with no magic byte, schema id or message index. Smaller records and no
  * registry dependency, but consumers must know the schema out of band, and nothing checks schema compatibility.
  */
 @Component
-@ConditionalOnProperty(prefix = "ingest.kafka", name = "serialization", havingValue = "plain")
+@ConditionalOnProperty(prefix = "assethub.kafka", name = "serialization", havingValue = "plain")
 public class PlainProtobufKafkaPublisher extends AbstractKafkaPublisher {
 
     public PlainProtobufKafkaPublisher(IngestProperties properties, MeterRegistry meters) {

@@ -17,7 +17,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /** A message Kafka cannot store gets an error Ack; it does not kill the stream or the messages around it (Q6). */
-@SpringBootTest(properties = "ingest.kafka.producer.\"[max.request.size]\"=5000")
+@SpringBootTest(properties = "assethub.kafka.producer.\"[max.request.size]\"=5000")
 class KafkaFailureIT {
 
     private static final int PORT = TestInfra.freePort();
@@ -26,8 +26,8 @@ class KafkaFailureIT {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.grpc.server.port", () -> PORT);
-        registry.add("ingest.kafka.bootstrap-servers", TestInfra::bootstrapServers);
-        registry.add("ingest.kafka.schema-registry-url", TestInfra::schemaRegistryUrl);
+        registry.add("assethub.kafka.bootstrap-servers", TestInfra::bootstrapServers);
+        registry.add("assethub.kafka.schema-registry-url", TestInfra::schemaRegistryUrl);
     }
 
     @BeforeAll

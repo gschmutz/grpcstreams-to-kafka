@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
  * schema is registered in Schema Registry on first use.
  */
 @Component
-@ConditionalOnProperty(prefix = "ingest.kafka", name = "serialization", havingValue = "schema-registry",
+@ConditionalOnProperty(prefix = "assethub.kafka", name = "serialization", havingValue = "schema-registry",
         matchIfMissing = true)
 public class SchemaRegistryKafkaPublisher extends AbstractKafkaPublisher {
 

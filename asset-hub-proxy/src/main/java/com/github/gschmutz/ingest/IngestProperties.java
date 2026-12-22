@@ -6,7 +6,7 @@ import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-@ConfigurationProperties("ingest")
+@ConfigurationProperties("assethub")
 public record IngestProperties(
         /** Per-stream bound on un-acked messages (ADR 0005). */
         @DefaultValue("1000") int maxInFlight,

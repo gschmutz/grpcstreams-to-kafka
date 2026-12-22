@@ -272,7 +272,7 @@ pollTimeout = applyBackpressure() ? PAUSED_POLL : IDLE_POLL;   // 2 ms : 100 ms
 
 ```yaml
 # asset-hub-proxy application.yml
-ingest:
+assethub:
   max-in-flight: 1000
   kafka:
     producer:
@@ -389,9 +389,9 @@ Caveats: the laptop ran with constant background load from security software, so
 | `atu.commit-interval` | 1 s | How often offsets are committed |
 | `atu.drain-timeout` | 10 s | Wait for Acks on rebalance and shutdown |
 | `atu.stall-threshold` | 2 min | Health DOWN after this long without progress |
-| `ingest.max-in-flight` | 1000 | Server-side window per stream |
-| `ingest.kafka.serialization` | `schema-registry` | `plain` writes bare Protobuf without Schema Registry |
-| `ingest.kafka.producer.*` | linger 5 ms, batch 64 KB, lz4 | Tunable producer settings; `acks=all` and idempotence are fixed |
+| `assethub.max-in-flight` | 1000 | Server-side window per stream |
+| `assethub.kafka.serialization` | `schema-registry` | `plain` writes bare Protobuf without Schema Registry |
+| `assethub.kafka.producer.*` | linger 5 ms, batch 64 KB, lz4 | Tunable producer settings; `acks=all` and idempotence are fixed |
 
 **Observability.** Actuator and Prometheus: ATU Proxy on port 8082 (`atu_forwarded_total`, `atu_deadlettered_total`, `atu_inflight`, `atu_ack_latency_seconds`, `atu_stream_restarts_total`, plus the Kafka consumer metrics); Asset Hub Proxy on port 8080 (`ingest.messages.received`, `ingest.acks` by status, `ingest.inflight`, `ingest.ack.latency`, plus the Kafka producer metrics such as batch size and compression rate). Alert on: health DOWN, rising `atu_stream_restarts_total`, any growth of `atu-data.dlq`, and consumer lag on `atu-data`.
 

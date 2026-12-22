@@ -26,8 +26,8 @@ class GracefulShutdownIT {
                 // Command line arguments, because builder properties would lose against application.yml.
                 .run("--spring.grpc.server.port=" + port,
                         "--server.port=0",
-                        "--ingest.kafka.bootstrap-servers=" + TestInfra.bootstrapServers(),
-                        "--ingest.kafka.schema-registry-url=" + TestInfra.schemaRegistryUrl());
+                        "--assethub.kafka.bootstrap-servers=" + TestInfra.bootstrapServers(),
+                        "--assethub.kafka.schema-registry-url=" + TestInfra.schemaRegistryUrl());
         ManagedChannel channel = ManagedChannelBuilder.forAddress("localhost", port).usePlaintext().build();
         try {
             var stream = new TestStream(channel);

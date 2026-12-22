@@ -22,7 +22,7 @@ for round in $ROUNDS; do
     read -r NAME LINGER BATCH <<<"${CONFIGS[$i]}"
     echo "$(date +%T) round $round $NAME linger.ms=$LINGER batch.size=$BATCH"
     "$HERE/run.sh" --no-build --fresh-topics --sample --label "r$round-$NAME" \
-      --hub-arg "--ingest.kafka.producer.linger.ms=$LINGER" --hub-arg "--ingest.kafka.producer.batch.size=$BATCH" \
+      --hub-arg "--assethub.kafka.producer.linger.ms=$LINGER" --hub-arg "--assethub.kafka.producer.batch.size=$BATCH" \
       || echo "run failed: round $round $NAME" >&2
   done
 done

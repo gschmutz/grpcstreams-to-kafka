@@ -44,7 +44,7 @@
 <div class="steps">
 <div data-s="1"><strong>Stream opens.</strong> gRPC calls <code>ingest()</code> once per stream. The service switches off automatic reading and asks for exactly <code>maxInFlight</code> (1000) messages up front. gRPC will not deliver message 1001 until the service calls <code>request()</code> again. This is ADR 0005, using <a href="https://github.com/grpc/grpc-java/blob/master/stub/src/main/java/io/grpc/stub/ServerCallStreamObserver.java"><code>ServerCallStreamObserver</code></a>.</div>
 <div data-s="2"><strong>A message arrives</strong> in <code>onNext</code>. First, cheap checks: a missing <code>message_id</code> or empty payload is answered with an <code>INVALID_REQUEST</code> Ack. The stream stays open.</div>
-<div data-s="3"><strong>Routing.</strong> <code>TopicRouter</code> looks the Protobuf type's full name up in <code>ingest.topics</code>. No mapping, no send: an error Ack, never a guess.</div>
+<div data-s="3"><strong>Routing.</strong> <code>TopicRouter</code> looks the Protobuf type's full name up in <code>assethub.topics</code>. No mapping, no send: an error Ack, never a guess.</div>
 <div data-s="4"><strong>Hand to Kafka.</strong> The in-flight counter goes up and <code>publisher.send</code> returns <em>immediately</em>. The record sits in the producer's batch. Nothing has been acknowledged to the client yet, and <code>onNext</code> is free to return so the next message can be read.</div>
 <div data-s="5"><strong>Kafka confirms</strong> (or gives up) later. With <code>acks=all</code> and idempotence, the producer I/O thread calls your callback with the partition and offset, or an error. The Ack is built from that result (ADR 0001).</div>
 <div data-s="6"><strong>Ack and credit.</strong> <code>completed</code> writes the Ack to the stream (guarded by <code>synchronized</code>, because the callback runs on a producer thread while stream-closing logic can also write), decrements in-flight, and calls <code>request(1)</code>. The client's message was "read" long ago; the credit only comes back now.</div>
@@ -55,8 +55,8 @@
 <p class="note"><strong>Credit is returned on Ack, not on read.</strong> So the number of un-acked messages per stream can never exceed <code>max-in-flight</code>. That bound is the backpressure: a slow Kafka means slow Acks, slow credit return, and a client that gets blocked by gRPC flow control (<a href="https://grpc.io/docs/guides/flow-control/">flow control guide</a>). No unbounded queue, no heap blow-up.</p>
 
 <h2>4. Config you can now read</h2>
-<pre>ingest.max-in-flight: 1000        # credits per stream
-ingest.kafka.producer:
+<pre>assethub.max-in-flight: 1000        # credits per stream
+assethub.kafka.producer:
   linger.ms: 5                    # wait up to 5 ms to fill a batch
   batch.size: 65536               # target batch size in bytes (per partition)
   compression.type: lz4</pre>

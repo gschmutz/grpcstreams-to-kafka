@@ -25,7 +25,7 @@ cd infra/cloud
 ./provision.sh                 # creates 2 instances, a key pair and the firewall rules. Costs money until teardown.
 ./run.sh                       # builds, starts everything, runs atu-drain, atu-latency and an ingest ramp
 ./run.sh --no-build --tests latency     # repeat one test
-./run.sh --no-build --label linger10 --hub-arg --ingest.kafka.producer.linger.ms=10   # change a producer setting
+./run.sh --no-build --label linger10 --hub-arg --assethub.kafka.producer.linger.ms=10   # change a producer setting
 ./teardown.sh                  # deletes the instances and the key pair
 ```
 

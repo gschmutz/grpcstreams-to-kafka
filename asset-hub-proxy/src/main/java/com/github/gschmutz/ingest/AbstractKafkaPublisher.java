@@ -21,7 +21,7 @@ import org.springframework.beans.factory.DisposableBean;
 /**
  * One producer shared by all streams so batching works across them (Q7). Durability settings are forced on
  * and cannot be overridden by configuration. Subclasses only decide how a Protobuf message becomes the record
- * value (with or without Schema Registry); selected by {@code ingest.kafka.serialization}.
+ * value (with or without Schema Registry); selected by {@code assethub.kafka.serialization}.
  */
 public abstract class AbstractKafkaPublisher implements DisposableBean {
 
