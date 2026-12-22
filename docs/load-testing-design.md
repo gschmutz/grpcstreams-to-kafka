@@ -12,7 +12,7 @@ A dedicated **Load client** (our own Java gRPC client, shipped as a runnable jar
 
 ## Why
 
-"Can we do load testing with a real client and test how many messages we can send." A one-stream smoke run showed about 200,000 messages in 3 seconds, but that measured one stream on one machine with no per-message latency and no proof of no loss. The goal is a repeatable way to measure the maximum sustained throughput and Ack latency of the Ingest Service without losing messages, so that design values such as `ingest.max-in-flight` (default 1000, ADR 0005) and producer batching are backed by numbers.
+"Can we do load testing with a real client and test how many messages we can send." A one-stream smoke run showed about 200,000 messages in 3 seconds, but that measured one stream on one machine with no per-message latency and no proof of no loss. The goal is a repeatable way to measure the maximum sustained throughput and Ack latency of the Ingest Service without losing messages, so that design values such as `assethub.max-in-flight` (default 1000, ADR 0005) and producer batching are backed by numbers.
 
 ## Locked decisions
 
@@ -66,7 +66,7 @@ Rejected: B makes the client depend on the service. C keeps Spring and the Kafka
 
 - **Q1, tool**: our own Java Load client on the generated stubs, because generic tools (ghz, k6) measure per call or per stream, not per message inside a stream, and cannot feed the Q3 id check. Rejected: ghz; k6.
 - **Q4, environment**: everything on the laptop (service JVM, Load client JVM, platys stack), with hardware, JVM settings and stack config written into every result. Absolute numbers are laptop-bound and noisy and must not be presented as a production capacity promise. Rejected: service in a container with CPU limits; dedicated hosts (the upgrade path when a real capacity number is needed).
-- **Q5, settings varied**: number of concurrent streams, payload size, per-stream in-flight limit (`ingest.max-in-flight`) and producer batching (`linger.ms`, `batch.size`, compression), all four. The matrix is large, so the ramp must be automated; vary batching as a second round after the baseline.
+- **Q5, settings varied**: number of concurrent streams, payload size, per-stream in-flight limit (`assethub.max-in-flight`) and producer batching (`linger.ms`, `batch.size`, compression), all four. The matrix is large, so the ramp must be automated; vary batching as a second round after the baseline.
 - **Q6, latency limit**: p99 Ack latency under **100 ms** (user's final answer; an earlier pick of 1 second was replaced). Rejected: 500 ms; 1 second.
 - **Q7, load generation**: both modes. A closed-loop run finds the approximate ceiling, then open-loop stages at fixed target rates measure latency from the scheduled send time, which avoids coordinated omission. Rejected: open loop alone (wastes stages far below the ceiling); closed loop alone (hides latency growth).
 - **Q9, extra numbers**: Prometheus and Grafana added to the platys stack for live dashboards (user's choice over the recommended per-stage Actuator snapshot). The service already exposes `ingest.inflight`, `ingest.ack.latency` and Ack status counters. Rejected: client side only. The per-stage snapshot in the result file was not selected; consider adding it so each run stays self-contained.

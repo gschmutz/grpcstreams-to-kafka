@@ -21,7 +21,7 @@ public class TopicRouter {
     private final Map<String, String> topics;
     private final Map<Descriptor, Optional<FieldDescriptor>> keyFields = new ConcurrentHashMap<>();
 
-    public TopicRouter(IngestProperties properties) {
+    public TopicRouter(AssetHubProxyProperties properties) {
         this.topics = properties.topics();
     }
 

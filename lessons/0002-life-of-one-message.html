@@ -5,20 +5,20 @@
 <h1>The life of one message</h1>
 <p class="sub">Lesson 2 · about 15 minutes · builds on <a href="0001-what-is-a-grpc-stream.html">Lesson 1</a></p>
 
-<p class="win"><strong>By the end you can</strong> trace one <code>IngestRequest</code> through <code>IngestGrpcService</code> and <code>KafkaPublisher</code> to its Ack, and explain why at most <code>max-in-flight</code> messages are un-acked per stream.</p>
+<p class="win"><strong>By the end you can</strong> trace one <code>IngestRequest</code> through <code>AssetHubProxyGrpcService</code> and <code>KafkaPublisher</code> to its Ack, and explain why at most <code>max-in-flight</code> messages are un-acked per stream.</p>
 
 <h2>1. The map</h2>
 <p>The service is four small classes in <code>ingest-service/src/main/java/com/github/gschmutz/ingest/</code>:</p>
 <table>
 <tr><th>Class</th><th>Job</th></tr>
-<tr><td><code>IngestGrpcService</code></td><td>Implements the <code>Ingest</code> RPC. Owns the stream, validation, Acks, flow control, shutdown drain.</td></tr>
+<tr><td><code>AssetHubProxyGrpcService</code></td><td>Implements the <code>Ingest</code> RPC. Owns the stream, validation, Acks, flow control, shutdown drain.</td></tr>
 <tr><td><code>KafkaPublisher</code></td><td>One shared Kafka producer. Forces <code>acks=all</code> and idempotence, adds the <code>message-id</code> header, serializes with the Confluent Protobuf serializer.</td></tr>
 <tr><td><code>TopicRouter</code></td><td>Message type to topic (from config) and key (from the field marked <code>kafka_key</code> in the proto). Clients choose neither (ADR 0003).</td></tr>
-<tr><td><code>IngestProperties</code></td><td>Typed config bound from <code>application.yml</code> (<code>ingest.*</code>).</td></tr>
+<tr><td><code>AssetHubProxyProperties</code></td><td>Typed config bound from <code>application.yml</code> (<code>ingest.*</code>).</td></tr>
 </table>
 
 <h2>2. Step through one message</h2>
-<p>Click through. The code is trimmed from <code>IngestGrpcService</code>; the highlighted lines are the ones active in each step.</p>
+<p>Click through. The code is trimmed from <code>AssetHubProxyGrpcService</code>; the highlighted lines are the ones active in each step.</p>
 
 <div class="stepper">
 <pre><span data-s="1">// ingest(): called once when a stream opens</span>
@@ -44,7 +44,7 @@
 <div class="steps">
 <div data-s="1"><strong>Stream opens.</strong> gRPC calls <code>ingest()</code> once per stream. The service switches off automatic reading and asks for exactly <code>maxInFlight</code> (1000) messages up front. gRPC will not deliver message 1001 until the service calls <code>request()</code> again. This is ADR 0005, using <a href="https://github.com/grpc/grpc-java/blob/master/stub/src/main/java/io/grpc/stub/ServerCallStreamObserver.java"><code>ServerCallStreamObserver</code></a>.</div>
 <div data-s="2"><strong>A message arrives</strong> in <code>onNext</code>. First, cheap checks: a missing <code>message_id</code> or empty payload is answered with an <code>INVALID_REQUEST</code> Ack. The stream stays open.</div>
-<div data-s="3"><strong>Routing.</strong> <code>TopicRouter</code> looks the Protobuf type's full name up in <code>ingest.topics</code>. No mapping, no send: an error Ack, never a guess.</div>
+<div data-s="3"><strong>Routing.</strong> <code>TopicRouter</code> looks the Protobuf type's full name up in <code>assethub.topics</code>. No mapping, no send: an error Ack, never a guess.</div>
 <div data-s="4"><strong>Hand to Kafka.</strong> The in-flight counter goes up and <code>publisher.send</code> returns <em>immediately</em>. The record sits in the producer's batch. Nothing has been acknowledged to the client yet, and <code>onNext</code> is free to return so the next message can be read.</div>
 <div data-s="5"><strong>Kafka confirms</strong> (or gives up) later. With <code>acks=all</code> and idempotence, the producer I/O thread calls your callback with the partition and offset, or an error. The Ack is built from that result (ADR 0001).</div>
 <div data-s="6"><strong>Ack and credit.</strong> <code>completed</code> writes the Ack to the stream (guarded by <code>synchronized</code>, because the callback runs on a producer thread while stream-closing logic can also write), decrements in-flight, and calls <code>request(1)</code>. The client's message was "read" long ago; the credit only comes back now.</div>
@@ -55,8 +55,8 @@
 <p class="note"><strong>Credit is returned on Ack, not on read.</strong> So the number of un-acked messages per stream can never exceed <code>max-in-flight</code>. That bound is the backpressure: a slow Kafka means slow Acks, slow credit return, and a client that gets blocked by gRPC flow control (<a href="https://grpc.io/docs/guides/flow-control/">flow control guide</a>). No unbounded queue, no heap blow-up.</p>
 
 <h2>4. Config you can now read</h2>
-<pre>ingest.max-in-flight: 1000        # credits per stream
-ingest.kafka.producer:
+<pre>assethub.max-in-flight: 1000        # credits per stream
+assethub.kafka.producer:
   linger.ms: 5                    # wait up to 5 ms to fill a batch
   batch.size: 65536               # target batch size in bytes (per partition)
   compression.type: lz4</pre>
@@ -83,7 +83,7 @@ ingest.kafka.producer:
 </div>
 
 <h2>Read next</h2>
-<p><strong>Primary source:</strong> read <code>IngestGrpcService.java</code> yourself with this lesson open (about 220 lines), then <code>docs/adr/0001</code> and <code>0005</code>. Reference: <a href="../reference/ingest-service-map.html">Ingest Service map</a>. Not yet covered: graceful drain (<code>drain()</code>, ADR Q12) and what clients must do on <code>UNAVAILABLE</code>; good candidates for Lesson 3.</p>
+<p><strong>Primary source:</strong> read <code>AssetHubProxyGrpcService.java</code> yourself with this lesson open (about 220 lines), then <code>docs/adr/0001</code> and <code>0005</code>. Reference: <a href="../reference/ingest-service-map.html">Ingest Service map</a>. Not yet covered: graceful drain (<code>drain()</code>, ADR Q12) and what clients must do on <code>UNAVAILABLE</code>; good candidates for Lesson 3.</p>
 
 <footer>Stuck? Ask your teacher (the agent): "why request(1) and not request(10)?", "walk me through drain()", "what if the callback never fires?". Terms follow <code>GLOSSARY.md</code>.</footer>
 <script src="../assets/stepper.js"></script><script src="../assets/quiz.js"></script>

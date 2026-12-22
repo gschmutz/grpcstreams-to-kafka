@@ -11,7 +11,7 @@ import org.junit.jupiter.api.Test;
 
 class TopicRouterTest {
 
-    private final TopicRouter router = new TopicRouter(new IngestProperties(10, Duration.ofSeconds(1),
+    private final TopicRouter router = new TopicRouter(new AssetHubProxyProperties(10, Duration.ofSeconds(1),
             Map.of("ceon.asset.v1.DataItem", "ingest-events"), null));
 
     @Test

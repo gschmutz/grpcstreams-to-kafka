@@ -5,7 +5,7 @@ spring:
     server:
       port: 9090
 
-ingest:
+assethub:
   # Per-stream bound on un-acked messages (ADR 0005).
   max-in-flight: 1000
   # How long a graceful shutdown waits for pending Acks before closing streams.

@@ -4,7 +4,7 @@
 #   target machine: Asset Hub Proxy, target cluster (target topic and dead-letter topic), Schema Registry
 # Usage: run.sh [--no-build] [--fresh-topics] [--tests drain,latency,ingest] [--sample] [--label NAME] [--hub-arg ARG]...
 #   --label NAME   suffix of the results folder; --hub-arg passes an argument to the Asset Hub Proxy, for example
-#                  --hub-arg --ingest.kafka.producer.linger.ms=10 --hub-arg --ingest.kafka.producer.compression.type=zstd
+#                  --hub-arg --assethub.kafka.producer.linger.ms=10 --hub-arg --assethub.kafka.producer.compression.type=zstd
 #   --fresh-topics deletes and recreates the topics first, so earlier runs do not leave data behind
 #   --sample records CPU (vmstat, pidstat) and disk (iostat) on both machines during each test (needs sysstat)
 set -euo pipefail
@@ -70,8 +70,8 @@ stop_hub() { on target "pkill -f '[a]sset-hub-proxy-$VERSION.jar' || true"; }
 stop_hub
 # cd with ; (not &&) so that only java is backgrounded; otherwise the ssh session never returns.
 on target "cd ~/loadtest; nohup java -Xmx4g -jar asset-hub-proxy-$VERSION.jar \\
-  --ingest.kafka.bootstrap-servers=localhost:9092,localhost:9093,localhost:9094 \\
-  --ingest.kafka.schema-registry-url=http://localhost:8081$HUB_ARGS > asset-hub-proxy.log 2>&1 < /dev/null &"
+  --assethub.kafka.bootstrap-servers=localhost:9092,localhost:9093,localhost:9094 \\
+  --assethub.kafka.schema-registry-url=http://localhost:8081$HUB_ARGS > asset-hub-proxy.log 2>&1 < /dev/null &"
 for _ in $(seq 1 60); do
   on target 'curl -fsS http://localhost:8080/actuator/health | grep -q UP' 2>/dev/null && break; sleep 3
 done

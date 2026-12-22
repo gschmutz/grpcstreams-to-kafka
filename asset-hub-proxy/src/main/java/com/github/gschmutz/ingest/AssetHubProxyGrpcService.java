@@ -29,20 +29,20 @@ import org.springframework.stereotype.Service;
  * un-acked messages is under the limit (ADR 0005).
  */
 @Service
-public class IngestGrpcService extends IngestServiceGrpc.IngestServiceImplBase {
+public class AssetHubProxyGrpcService extends IngestServiceGrpc.IngestServiceImplBase {
 
-    private static final Logger log = LoggerFactory.getLogger(IngestGrpcService.class);
+    private static final Logger log = LoggerFactory.getLogger(AssetHubProxyGrpcService.class);
 
     private final AbstractKafkaPublisher publisher;
     private final TopicRouter router;
-    private final IngestProperties properties;
+    private final AssetHubProxyProperties properties;
     private final MeterRegistry meters;
     private final Timer ackLatency;
     private final AtomicInteger totalInFlight = new AtomicInteger();
     private final Set<Stream> streams = ConcurrentHashMap.newKeySet();
     private volatile boolean draining;
 
-    public IngestGrpcService(AbstractKafkaPublisher publisher, TopicRouter router, IngestProperties properties,
+    public AssetHubProxyGrpcService(AbstractKafkaPublisher publisher, TopicRouter router, AssetHubProxyProperties properties,
             MeterRegistry meters) {
         this.publisher = publisher;
         this.router = router;

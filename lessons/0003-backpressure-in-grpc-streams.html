@@ -38,7 +38,7 @@
  <button>The receiver, by granting credit as it reads data</button>
 </div>
 <div class="q" data-answer="0" data-why="request(1) is in completed(), after the Ack is written. Credit comes back on Ack, not on read.">
- <p><strong>2.</strong> In <code>IngestGrpcService</code>, when is <code>request(1)</code> called?</p>
+ <p><strong>2.</strong> In <code>AssetHubProxyGrpcService</code>, when is <code>request(1)</code> called?</p>
  <button>After an Ack was written for a finished message</button>
  <button>As soon as onNext begins handling any new message</button>
  <button>Once per second from a separate scheduled timer thread</button>

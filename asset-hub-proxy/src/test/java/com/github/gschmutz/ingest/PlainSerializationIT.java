@@ -20,11 +20,11 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
 /**
- * {@code ingest.kafka.serialization=plain}: the stored value is the bare Protobuf encoding and Schema Registry is
+ * {@code assethub.kafka.serialization=plain}: the stored value is the bare Protobuf encoding and Schema Registry is
  * not used at all (its URL points nowhere, so any use would fail the send).
  */
-@SpringBootTest(properties = { "ingest.max-in-flight=10", "ingest.kafka.serialization=plain",
-        "ingest.kafka.schema-registry-url=http://localhost:1" })
+@SpringBootTest(properties = { "assethub.max-in-flight=10", "assethub.kafka.serialization=plain",
+        "assethub.kafka.schema-registry-url=http://localhost:1" })
 class PlainSerializationIT {
 
     private static final int PORT = TestInfra.freePort();
@@ -36,7 +36,7 @@ class PlainSerializationIT {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.grpc.server.port", () -> PORT);
-        registry.add("ingest.kafka.bootstrap-servers", TestInfra::bootstrapServers);
+        registry.add("assethub.kafka.bootstrap-servers", TestInfra::bootstrapServers);
     }
 
     @BeforeAll

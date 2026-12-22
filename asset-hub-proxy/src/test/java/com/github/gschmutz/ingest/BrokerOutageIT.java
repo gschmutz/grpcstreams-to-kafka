@@ -30,8 +30,8 @@ import org.testcontainers.kafka.ConfluentKafkaContainer;
  * It has its own Kafka and Schema Registry so the shared ones stay untouched.
  */
 @SpringBootTest(properties = {
-        "ingest.kafka.producer.\"[request.timeout.ms]\"=10000",
-        "ingest.kafka.producer.\"[delivery.timeout.ms]\"=90000"})
+        "assethub.kafka.producer.\"[request.timeout.ms]\"=10000",
+        "assethub.kafka.producer.\"[delivery.timeout.ms]\"=90000"})
 class BrokerOutageIT {
 
     private static final int PORT = TestInfra.freePort();
@@ -55,8 +55,8 @@ class BrokerOutageIT {
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
         registry.add("spring.grpc.server.port", () -> PORT);
-        registry.add("ingest.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
-        registry.add("ingest.kafka.schema-registry-url",
+        registry.add("assethub.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
+        registry.add("assethub.kafka.schema-registry-url",
                 () -> "http://" + SCHEMA_REGISTRY.getHost() + ":" + SCHEMA_REGISTRY.getMappedPort(8081));
     }
 

@@ -64,7 +64,7 @@ for i in $ORDER; do
   echo "load_1min=$L" > "$RUN/env.txt"
   recreate_topics
   "$JAVA" -Xmx4g -jar "$HUB" \
-    --ingest.kafka.producer.linger.ms="$LINGER" --ingest.kafka.producer.batch.size="$BATCH" \
+    --assethub.kafka.producer.linger.ms="$LINGER" --assethub.kafka.producer.batch.size="$BATCH" \
     > "$RUN/proxy.log" 2>&1 < /dev/null &
   PID=$!
   for _ in $(seq 1 60); do
