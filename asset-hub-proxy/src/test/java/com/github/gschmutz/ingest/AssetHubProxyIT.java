@@ -27,7 +27,7 @@ import org.springframework.test.context.DynamicPropertySource;
 
 /** Happy path and validation against a real Kafka and Schema Registry. The in-flight limit is deliberately tiny. */
 @SpringBootTest(properties = "assethub.max-in-flight=10")
-class IngestIT {
+class AssetHubProxyIT {
 
     private static final int PORT = TestInfra.freePort();
     private static ManagedChannel channel;

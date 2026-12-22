@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 @ConditionalOnProperty(prefix = "assethub.kafka", name = "serialization", havingValue = "plain")
 public class PlainProtobufKafkaPublisher extends AbstractKafkaPublisher {
 
-    public PlainProtobufKafkaPublisher(IngestProperties properties, MeterRegistry meters) {
+    public PlainProtobufKafkaPublisher(AssetHubProxyProperties properties, MeterRegistry meters) {
         super(properties, meters, ProtobufBytesSerializer.class, Map.of());
     }
 

@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
         matchIfMissing = true)
 public class SchemaRegistryKafkaPublisher extends AbstractKafkaPublisher {
 
-    public SchemaRegistryKafkaPublisher(IngestProperties properties, MeterRegistry meters) {
+    public SchemaRegistryKafkaPublisher(AssetHubProxyProperties properties, MeterRegistry meters) {
         super(properties, meters, KafkaProtobufSerializer.class,
                 Map.of("schema.registry.url", properties.kafka().schemaRegistryUrl()));
     }

@@ -5,20 +5,20 @@
 <h1>The life of one message</h1>
 <p class="sub">Lesson 2 · about 15 minutes · builds on <a href="0001-what-is-a-grpc-stream.html">Lesson 1</a></p>
 
-<p class="win"><strong>By the end you can</strong> trace one <code>IngestRequest</code> through <code>IngestGrpcService</code> and <code>KafkaPublisher</code> to its Ack, and explain why at most <code>max-in-flight</code> messages are un-acked per stream.</p>
+<p class="win"><strong>By the end you can</strong> trace one <code>IngestRequest</code> through <code>AssetHubProxyGrpcService</code> and <code>KafkaPublisher</code> to its Ack, and explain why at most <code>max-in-flight</code> messages are un-acked per stream.</p>
 
 <h2>1. The map</h2>
 <p>The service is four small classes in <code>ingest-service/src/main/java/com/github/gschmutz/ingest/</code>:</p>
 <table>
 <tr><th>Class</th><th>Job</th></tr>
-<tr><td><code>IngestGrpcService</code></td><td>Implements the <code>Ingest</code> RPC. Owns the stream, validation, Acks, flow control, shutdown drain.</td></tr>
+<tr><td><code>AssetHubProxyGrpcService</code></td><td>Implements the <code>Ingest</code> RPC. Owns the stream, validation, Acks, flow control, shutdown drain.</td></tr>
 <tr><td><code>KafkaPublisher</code></td><td>One shared Kafka producer. Forces <code>acks=all</code> and idempotence, adds the <code>message-id</code> header, serializes with the Confluent Protobuf serializer.</td></tr>
 <tr><td><code>TopicRouter</code></td><td>Message type to topic (from config) and key (from the field marked <code>kafka_key</code> in the proto). Clients choose neither (ADR 0003).</td></tr>
-<tr><td><code>IngestProperties</code></td><td>Typed config bound from <code>application.yml</code> (<code>ingest.*</code>).</td></tr>
+<tr><td><code>AssetHubProxyProperties</code></td><td>Typed config bound from <code>application.yml</code> (<code>ingest.*</code>).</td></tr>
 </table>
 
 <h2>2. Step through one message</h2>
-<p>Click through. The code is trimmed from <code>IngestGrpcService</code>; the highlighted lines are the ones active in each step.</p>
+<p>Click through. The code is trimmed from <code>AssetHubProxyGrpcService</code>; the highlighted lines are the ones active in each step.</p>
 
 <div class="stepper">
 <pre><span data-s="1">// ingest(): called once when a stream opens</span>
@@ -83,7 +83,7 @@ assethub.kafka.producer:
 </div>
 
 <h2>Read next</h2>
-<p><strong>Primary source:</strong> read <code>IngestGrpcService.java</code> yourself with this lesson open (about 220 lines), then <code>docs/adr/0001</code> and <code>0005</code>. Reference: <a href="../reference/ingest-service-map.html">Ingest Service map</a>. Not yet covered: graceful drain (<code>drain()</code>, ADR Q12) and what clients must do on <code>UNAVAILABLE</code>; good candidates for Lesson 3.</p>
+<p><strong>Primary source:</strong> read <code>AssetHubProxyGrpcService.java</code> yourself with this lesson open (about 220 lines), then <code>docs/adr/0001</code> and <code>0005</code>. Reference: <a href="../reference/ingest-service-map.html">Ingest Service map</a>. Not yet covered: graceful drain (<code>drain()</code>, ADR Q12) and what clients must do on <code>UNAVAILABLE</code>; good candidates for Lesson 3.</p>
 
 <footer>Stuck? Ask your teacher (the agent): "why request(1) and not request(10)?", "walk me through drain()", "what if the callback never fires?". Terms follow <code>GLOSSARY.md</code>.</footer>
 <script src="../assets/stepper.js"></script><script src="../assets/quiz.js"></script>

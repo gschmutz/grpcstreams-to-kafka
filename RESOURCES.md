@@ -13,7 +13,7 @@
 - [Apache Kafka ProducerConfig source (batch.size, linger.ms docs)](https://github.com/apache/kafka/blob/trunk/clients/src/main/java/org/apache/kafka/clients/producer/ProducerConfig.java)
   Authoritative text of every producer setting. Use for: tuning `linger.ms`, `batch.size`, `compression.type` in `application.yml`.
 - [grpc-java ServerCallStreamObserver source](https://github.com/grpc/grpc-java/blob/master/stub/src/main/java/io/grpc/stub/ServerCallStreamObserver.java)
-  Javadoc for `request(n)` (thread-safe) and manual flow control (must be set before returning the observer). Use for: reading `IngestGrpcService.ingest()`.
+  Javadoc for `request(n)` (thread-safe) and manual flow control (must be set before returning the observer). Use for: reading `AssetHubProxyGrpcService.ingest()`.
 - [RFC 9113: HTTP/2, section 5.2 Flow Control](https://www.rfc-editor.org/rfc/rfc9113.html#name-flow-control)
   Normative definition of credit-based WINDOW_UPDATE flow control (initial window 65,535 octets). Use for: what happens below gRPC.
 - [grpc-java ManualFlowControlClient example](https://github.com/grpc/grpc-java/blob/master/examples/src/main/java/io/grpc/examples/manualflowcontrol/ManualFlowControlClient.java)

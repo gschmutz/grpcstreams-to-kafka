@@ -34,7 +34,7 @@ public abstract class AbstractKafkaPublisher implements DisposableBean {
      * @param valueSerializer serializer class for the record value
      * @param extraConfig     producer settings the value serializer needs (for example the Schema Registry URL)
      */
-    protected AbstractKafkaPublisher(IngestProperties properties, MeterRegistry meters, Class<?> valueSerializer,
+    protected AbstractKafkaPublisher(AssetHubProxyProperties properties, MeterRegistry meters, Class<?> valueSerializer,
             Map<String, Object> extraConfig) {
         Map<String, Object> config = new HashMap<>(properties.kafka().producer());
         config.put(ProducerConfig.BOOTSTRAP_SERVERS_CONFIG, properties.kafka().bootstrapServers());

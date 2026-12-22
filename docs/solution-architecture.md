@@ -76,7 +76,7 @@ flowchart TB
         PS0 --- WM
     end
     subgraph HUB["Asset Hub Proxy (Spring Boot)"]
-        GRPC["IngestGrpcService<br/>manual flow control"]
+        GRPC["AssetHubProxyGrpcService<br/>manual flow control"]
         ROUTE["TopicRouter<br/>type to topic, key field"]
         PUB["KafkaPublisher<br/>schema-registry or plain"]
         GRPC --> ROUTE --> PUB
@@ -96,7 +96,7 @@ The thick arrows are the gRPC streams, one per source partition.
 | `AtuProxy` | Single poll thread, back-pressure (pause/resume), periodic commit, rebalance handling | [AtuProxy.java](../atu-proxy/src/main/java/com/github/gschmutz/atu/AtuProxy.java) |
 | `PartitionStream` | One gRPC stream for one source partition: sends in order, tracks open records, restarts with backoff, resends | [PartitionStream.java](../atu-proxy/src/main/java/com/github/gschmutz/atu/PartitionStream.java) |
 | `OffsetWatermark` | Lowest offset that is not done yet, i.e. the safe commit position | [OffsetWatermark.java](../atu-proxy/src/main/java/com/github/gschmutz/atu/OffsetWatermark.java) |
-| `IngestGrpcService` | Receives records, produces them, sends one Ack per record after Kafka confirms | [IngestGrpcService.java](../asset-hub-proxy/src/main/java/com/github/gschmutz/ingest/IngestGrpcService.java) |
+| `AssetHubProxyGrpcService` | Receives records, produces them, sends one Ack per record after Kafka confirms | [AssetHubProxyGrpcService.java](../asset-hub-proxy/src/main/java/com/github/gschmutz/ingest/AssetHubProxyGrpcService.java) |
 | `AbstractKafkaPublisher` | The shared producer: `acks=all`, idempotence, message-id header | [AbstractKafkaPublisher.java](../asset-hub-proxy/src/main/java/com/github/gschmutz/ingest/AbstractKafkaPublisher.java) |
 
 ## 5. The five decisions
@@ -130,7 +130,7 @@ message IngestAck {
 The Ack is sent from the producer callback, which Kafka invokes only after the brokers confirmed the write:
 
 ```java
-// IngestGrpcService.Stream.onNext (abridged)
+// AssetHubProxyGrpcService.Stream.onNext (abridged)
 publisher.send(topic.get(), router.keyFor(message), message, id, (metadata, error) -> {
     if (error == null) {
         completed(IngestAck.newBuilder().setMessageId(id).setStatus(IngestAck.Status.OK)
@@ -246,7 +246,7 @@ A bridge that waits for each Ack before sending the next record would run at one
 *Server side:* inbound flow control is manual. The server asks the client for the next record only when an earlier one has been acknowledged, so memory per stream is bounded and a slow Kafka slows the sender instead of piling up records.
 
 ```java
-// IngestGrpcService (abridged)
+// AssetHubProxyGrpcService (abridged)
 call.disableAutoInboundFlowControl();
 call.request(properties.maxInFlight());          // open the window: 1000 records
 
@@ -405,7 +405,7 @@ Caveats: the laptop ran with constant background load from security software, so
 |---|---|---|
 | Unit | JSON mapping, offset watermark, topic routing | `atu-proxy`, `asset-hub-proxy` |
 | Integration (Testcontainers Kafka) | Happy path; no commit before the Ack; invalid JSON and `INVALID_REQUEST` to the dead-letter topic; `KAFKA_ERROR` resend; broken stream resends in order; proxy down then catch-up; a full stream resumes promptly | `AtuProxyIT` (8 tests) |
-| Integration | Per-message Ack after Kafka, Kafka failure, graceful shutdown, broker outage, plain serialization | `IngestIT`, `KafkaFailureIT`, `GracefulShutdownIT`, `BrokerOutageIT`, `PlainSerializationIT` |
+| Integration | Per-message Ack after Kafka, Kafka failure, graceful shutdown, broker outage, plain serialization | `AssetHubProxyIT`, `KafkaFailureIT`, `GracefulShutdownIT`, `BrokerOutageIT`, `PlainSerializationIT` |
 | Load | Closed-loop ceiling, open-loop sustainable rate, ATU drain (`atu-drain`), end-to-end latency (`atu-latency`), each with a loss check by message id | `asset-hub-proxy-loadtest` |
 
 ## 10. Risks and open points

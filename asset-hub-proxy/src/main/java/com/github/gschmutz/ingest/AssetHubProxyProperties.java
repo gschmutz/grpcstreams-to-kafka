@@ -7,7 +7,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 @ConfigurationProperties("assethub")
-public record IngestProperties(
+public record AssetHubProxyProperties(
         /** Per-stream bound on un-acked messages (ADR 0005). */
         @DefaultValue("1000") int maxInFlight,
         /** How long a graceful shutdown waits for pending Acks. */
@@ -16,7 +16,7 @@ public record IngestProperties(
         Map<String, String> topics,
         Kafka kafka) {
 
-    public IngestProperties {
+    public AssetHubProxyProperties {
         topics = topics == null ? Map.of() : Map.copyOf(topics);
     }
 
