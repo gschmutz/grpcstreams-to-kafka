@@ -1,7 +1,11 @@
 # Solution architecture: moving data between Kafka clusters reliably and at high throughput
 
-Audience: technical architects and product owners.
-Status: describes the implementation on `main`. Figures come from the load tests in [load-test-results.md](load-test-results.md).
+| Field | Value |
+|---|---|
+| Audience | Technical architects and product owners |
+| Status | Describes the implementation on `main` |
+| Last checked | 2026-12-22 |
+| Document owner | <name or team, to be assigned> |
 
 ## 1. At a glance (for product owners)
 
@@ -18,7 +22,7 @@ Status: describes the implementation on `main`. Figures come from the load tests
 
 **How fast.** At the default producer settings the bridge drained a 5,000,000-message backlog at about **183,000 messages/s** on one shared laptop and sustained **100,000 to 150,000 messages/s** end to end (p99 of 19 ms at 100,000; limit: 200 ms). On two AWS machines it sustained **100,000 messages/s** at a p99 of 18 ms. No record was lost in any drain or direct ingest test of the 42 runs. A capacity figure for production needs production-like hardware; treat these numbers as a lower bound.
 
-**What is not covered yet.** TLS and authentication, a load-balanced Asset Hub Proxy, JSON schema evolution on the source, exactly-once delivery.
+**What is not covered yet.** TLS and authentication, a load-balanced Asset Hub Proxy ([section 9](#9-asset-hub-proxy-failover-and-several-instances)), JSON schema evolution on the source, exactly-once delivery.
 
 ## 2. Context
 
@@ -26,21 +30,21 @@ Status: describes the implementation on `main`. Figures come from the load tests
 flowchart LR
     ATU["ATUs"] --> SRC
     subgraph SC["Source Kafka cluster"]
-        SRC[("atu-data<br/>JSON, 3 partitions")]
+        SRC[("source topics<br/>JSON, 3 partitions")]
     end
     subgraph BR["The bridge"]
         AP["ATU Proxy<br/>Kafka consumer + gRPC client"]
         HP["Asset Hub Proxy<br/>gRPC server + Kafka producer"]
     end
     subgraph TC["Target Kafka cluster (Asset Hub)"]
-        TGT[("ingest-events<br/>Protobuf DataItem")]
-        DLQ[("atu-data.dlq<br/>dead letters")]
+        TGT[("target topic<br/>Protobuf DataItem")]
+        DLQ[("dlq topic<br/>dead letters")]
         SR["Schema Registry"]
     end
     SRC -- "poll" --> AP
     AP -- "gRPC bidirectional streams<br/>records out, Acks back" --> HP
     HP -- "produce, acks=all" --> TGT
-    HP -. "schema" .-> SR
+    HP -. "schema" .- SR
     AP -. "invalid records" .-> DLQ
     TGT --> CONS["Asset platform consumers"]
 ```
@@ -84,8 +88,8 @@ flowchart TB
     PS0 ==> GRPC
     PS1 ==> GRPC
     PS2 ==> GRPC
-    PUB --> KT[("ingest-events")]
-    DLP --> DL[("atu-data.dlq")]
+    PUB --> KT[("target topic")]
+    DLP --> DL[("dlq topic")]
     PS0 -.-> DLP
 ```
 
@@ -101,7 +105,7 @@ The thick arrows are the gRPC streams, one per source partition.
 
 ## 5. The five decisions
 
-Each decision names what it guarantees, how it is implemented, and what it costs. The numbering matches the architecture deck.
+Each decision names what it guarantees, how it is implemented, and what it costs. The numbering matches the architecture deck. The general rules behind each decision are in the best-practice pages, linked in each section.
 
 ### 5.1 Decision 1: acknowledge only after Kafka confirms ([ADR 0001](adr/0001-per-message-ack-after-kafka-confirms.md))
 
@@ -127,6 +131,14 @@ message IngestAck {
 }
 ```
 
+**Why both directions stream.** The `stream` on `IngestRequest` lets records flow continuously. The `stream` on `IngestAck` lets the server send one Ack per record while the connection stays open. Without it the RPC would be client-streaming: the server would return a single `IngestAck` after the client closes its side, which breaks the design in three ways:
+
+- *No per-record confirmation.* Each Ack must go out as soon as Kafka confirms that record (this decision); one closing Ack cannot do that.
+- *No incremental offset commits.* The ATU Proxy commits only up to the lowest record that has no Ack yet (decision 2); a stream that never ends would never produce an Ack to commit against.
+- *No flow control.* The server opens a window of `assethub.max-in-flight` records (default 1,000) and requests one more with each Ack it sends (decision 4); that only works if Acks flow back during the stream.
+
+The alternative of one unary call per record (`Ingest(IngestRequest) returns (IngestAck)`) adds per-call overhead and gives up the ordering of one long-lived stream per partition, on which the throughput figures in section 7 depend.
+
 The Ack is sent from the producer callback, which Kafka invokes only after the brokers confirmed the write:
 
 ```java
@@ -151,6 +163,8 @@ config.put(ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG, true);   // forced
 ```
 
 Together with topics created with replication factor 3 and `min.insync.replicas=2`, an `OK` Ack means the record survives the loss of one broker.
+
+This is the producer and topic standard from [page 01, section 2](best-practices/01-reliable-kafka-producing.md#2-our-standard-mandatory), and sending the Ack from the callback is its rule on [handling the result of every send](best-practices/01-reliable-kafka-producing.md#3-handle-the-result-of-every-send). The standard also sets timeouts and an in-flight limit that this document does not cover. If the target cluster runs on Amazon MSK, the cluster side (including `unclean.leader.election.enable=false`) is in [page 05](best-practices/05-msk-production-setup-3-brokers.md).
 
 **Cost:** a record's gRPC Ack cannot be sent until Kafka has confirmed the write, so every record waits for one round trip to the brokers (the producer's `acks=all` confirmation) before its Ack goes back to the client. If the client waited for each Ack before sending the next record, throughput would be limited to one round trip per record. Decision 4 avoids that by keeping many records in flight, so these waits overlap.
 
@@ -212,6 +226,8 @@ consumer.commitSync(offsets);
 
 **Cost:** at-least-once, not exactly-once. After a crash, up to the records that were open at that moment arrive twice.
 
+This is the rule "commit after processing" from [page 02, section 1](best-practices/02-reliable-kafka-consuming.md#1-what-an-offset-commit-means). The watermark is how the rule is kept when work finishes out of order: page 04 describes how to [process in parallel without committing ahead of unfinished records](best-practices/04-high-throughput-kafka-consuming.md#more-threads-without-losing-reliability), and the watermark never commits past an open record.
+
 ### 5.3 Decision 3: one stream per source partition ([ADR 0007](adr/0007-one-stream-per-source-partition.md))
 
 ```mermaid
@@ -220,11 +236,11 @@ flowchart LR
     P1["Source partition 1"] --> S1["gRPC stream 1"]
     P2["Source partition 2"] --> S2["gRPC stream 2"]
     S0 & S1 & S2 --> H["Asset Hub Proxy"]
-    H --> T[("ingest-events<br/>key = asset_uuid")]
+    H --> T[("target topic<br/>key = asset_uuid")]
 ```
 
 - **Order:** records of one partition leave in read order on one stream, and gRPC delivers a stream in order. A resend after a failure starts again from the first open record, also in order.
-- **Parallelism:** the streams run side by side. Starting more ATU Proxy instances with the same consumer group `atu.source.group-id` shares the partitions between them; the useful maximum is the partition count.
+- **Parallelism:** the streams run side by side. Starting more ATU Proxy instances with the same consumer group `atu.source.group-id` shares the partitions between them; the useful maximum is the partition count. How to choose the partition count is in [page 04, section 2](best-practices/04-high-throughput-kafka-consuming.md#2-partitions-limit-parallelism) and, for the producer side, [page 03, section 4](best-practices/03-high-throughput-kafka-producing.md#4-partitions-are-your-parallelism).
 - **Target key:** the key of `ingest-events` stays the asset UUID, taken from the field marked in the proto, so one asset always lands on one target partition:
 
 ```proto
@@ -241,14 +257,16 @@ We considered adding the record index to the key to spread load further and reje
 
 ### 5.4 Decision 4: pipeline instead of waiting for each Ack ([ADR 0005](adr/0005-grpc-manual-flow-control-for-backpressure.md))
 
-A bridge that waits for each Ack before sending the next record would run at one Kafka round trip per record. Instead each stream keeps up to **1,000 records in flight**, and Kafka batches the concurrent records on the target side.
+A bridge that waits for each Ack before sending the next record would run at one Kafka round trip per record. Instead each stream keeps up to **`max-in-flight` records in flight** (default 1,000, configurable, see below), and Kafka batches the concurrent records on the target side.
+
+The general reasoning is in [page 03](best-practices/03-high-throughput-kafka-producing.md): [why batching decides throughput](best-practices/03-high-throughput-kafka-producing.md#1-why-batching-decides-everything), [why records must be kept in flight](best-practices/03-high-throughput-kafka-producing.md#3-keep-many-records-in-flight) (the in-flight limit must be at least target rate x time until the Ack; here the default of 1,000 per stream), and [why back-pressure is a signal and not something to hide with bigger buffers](best-practices/03-high-throughput-kafka-producing.md#buffer-and-back-pressure).
 
 *Server side:* inbound flow control is manual. The server asks the client for the next record only when an earlier one has been acknowledged, so memory per stream is bounded and a slow Kafka slows the sender instead of piling up records.
 
 ```java
 // AssetHubProxyGrpcService (abridged)
 call.disableAutoInboundFlowControl();
-call.request(properties.maxInFlight());          // open the window: 1000 records
+call.request(properties.maxInFlight());          // open the window: max-in-flight records (default 1000)
 
 // ...and in completed(ack), after the Ack was sent:
 if (!draining && !inputDone && !call.isCancelled()) {
@@ -256,7 +274,7 @@ if (!draining && !inputDone && !call.isCancelled()) {
 }
 ```
 
-*Client side:* when a stream holds 1,000 open records, the ATU Proxy pauses reading that partition and resumes it as Acks free slots:
+*Client side (back-pressure):* when a stream holds `atu.target.max-in-flight` open records (default 1,000), the ATU Proxy pauses reading that partition (the consumer's pause/resume) and resumes it as Acks free slots. With the server's flow control above (it requests a new record only after sending an Ack), a slow Kafka therefore slows the whole chain: late Acks stop the server from requesting more records, the client's stream fills up, the ATU Proxy pauses the partition, and the unread records wait in the Source topic.
 
 ```java
 // AtuProxy.run, the poll loop (abridged)
@@ -287,7 +305,22 @@ assethub:
 | `batch.size` 64 KB against 256 KB | indistinguishable: the 69-byte telemetry messages never fill a batch before the linger time ends |
 | Linger 5, 20 and 50 ms | drain 183,000, 128,000 and 55,000 messages/s on the laptop (135,000, 121,000 and 58,000 on AWS); direct ingest unchanged at 77,000 to 79,000 |
 
-**Cost:** memory for up to 1,000 records per stream and the linger time as added latency. A longer linger also lowers the rate through the ATU Proxy: each Ack waits for the batch, so one stream moves at most about 1,000 / linger records per second (a plausible cause that fits the measurements, not tested separately).
+**The in-flight limit is a setting, not a constant.** Two settings control it, both 1,000 by default (section 8): `atu.target.max-in-flight` on the ATU Proxy (open records per stream before the partition is paused) and `assethub.max-in-flight` on the Asset Hub Proxy (the window the server grants per stream). Size the limit from the rule above: at least the rate one stream must carry times the time until the Ack. A limit that is too low caps the stream at about limit / Ack time records per second; a limit that is too high only costs memory and hides a slow target for longer. The two settings are separate keys, so change them together.
+
+**Cost:** two things.
+
+- *Memory:* up to `max-in-flight` records are held per stream (1,000 by default).
+- *Latency:* the producer waits up to the linger time before it sends a batch, so every record is delayed by up to that time (5 ms by default).
+
+A longer linger also lowers the throughput of the ATU Proxy, and the in-flight limit is the reason. A stream may have at most `max-in-flight` records waiting for an Ack. An Ack is only sent after the record's batch was sent and confirmed, so each record waits at least one linger period. If every record waits a time *L* for its Ack, a stream can complete at most `max-in-flight / L` records per second. With the default of 1,000 in flight:
+
+| Linger | Limit per stream | Limit for 3 streams | Measured drain on the laptop |
+|---|---|---|---|
+| 5 ms | 200,000 / s | 600,000 / s | 183,000 / s (CPU is the limit, not the linger) |
+| 20 ms | 50,000 / s | 150,000 / s | 128,000 / s |
+| 50 ms | 20,000 / s | 60,000 / s | 55,000 / s |
+
+At 5 ms the calculated limit is far above what the machines can do. At 20 and 50 ms it is close to the measured values, so the linger is what limits the rate. This explanation fits the measurements but was not tested on its own, for example by raising `max-in-flight` together with the linger. A larger `max-in-flight` would raise the limit for a long linger, at the cost of more memory.
 
 > **A lesson from the load test.** The first ATU drain run reached only 30,000 messages/s, almost exactly 3 streams times 10,000. A paused partition was only resumed on the next poll-loop iteration, which waited up to 100 ms while every partition was paused: 1,000 records per stream per 100 ms. Polling for 2 ms while any partition is paused took the drain to about 175,000 messages/s. The loss check was clean before and after, so it was a pure throughput bug, and `AtuProxyIT#aFullStreamResumesPromptlyWhenAcksFreeSlots` now guards against it.
 
@@ -316,14 +349,18 @@ switch (ack.getStatus()) {
 
 Only a record that can never succeed is parked, because skipping anything else would break the no-loss and order guarantees. Unlimited retries mean an outage of the Asset Hub stalls the partitions instead of dropping records; the health endpoint reports DOWN after 2 minutes without progress so that the stall is visible.
 
+On the producer side, page 01 asks for no retry loop of our own: the producer retries inside `delivery.timeout.ms`, and a failure is passed on without a success Ack, which is the `KAFKA_ERROR` Ack here ([page 01, section 3](best-practices/01-reliable-kafka-producing.md#3-handle-the-result-of-every-send)). On the consuming side, the three kinds of processing failure and the use of a dead-letter topic are in [page 02, section 3](best-practices/02-reliable-kafka-consuming.md#3-failures-while-processing-a-record).
+
 ## 6. Failure behaviour
+
+The diagram follows one failure in detail: a gRPC stream breaks while record 7 is still open and records 8 and 9 are already acknowledged. The ATU Proxy resends 7, 8 and 9 on a new stream and commits offset 10 only after all three are acknowledged.
 
 ```mermaid
 sequenceDiagram
     participant S as Source topic
     participant A as ATU Proxy
     participant H as Asset Hub Proxy
-    participant T as ingest-events
+    participant T as Target topic
     A->>S: poll
     S-->>A: records 7, 8, 9
     A->>H: stream: 7, 8, 9 (message ids src/atu-data/0/7 ...)
@@ -339,6 +376,8 @@ sequenceDiagram
     A->>S: commit offset 10
 ```
 
+The table lists the failures the bridge is built for, what happens in each case, and whether records can be lost or duplicated.
+
 | Failure | What happens | Loss | Duplicates |
 |---|---|---|---|
 | ATU Proxy crashes or is restarted | Restarts at the committed offset; open records are read again | No | Yes, up to the records open at the time |
@@ -349,7 +388,7 @@ sequenceDiagram
 | Record is not valid JSON or fails validation | Dead-lettered with original bytes and headers, then the offset moves on | No (parked) | No |
 | Source cluster unavailable | The consumer keeps trying; nothing is sent | No | No |
 
-**Consequence for consumers of `ingest-events`.** A duplicate can appear after later records of the same asset (for example 5, 6, 5, 6, 7 after a resend). Consumers that need strict de-duplication use the `message-id` header: it is the same for every copy of a record. Consumers that merely upsert by asset and index are not affected.
+**Consequence for consumers of `ingest-events`.** A duplicate can appear after later records of the same asset (for example 5, 6, 5, 6, 7 after a resend). Consumers that need strict de-duplication use the `message-id` header: it is the same for every copy of a record. Consumers that merely upsert by asset and index are not affected. Why idempotence on the producer does not remove such duplicates: [page 01, section 4](best-practices/01-reliable-kafka-producing.md#4-duplicates-idempotence-has-limits). How a consumer makes its processing idempotent: [page 02, section 4](best-practices/02-reliable-kafka-consuming.md#4-duplicates-make-processing-idempotent).
 
 ## 7. Performance
 
@@ -393,13 +432,72 @@ Caveats: the laptop ran with constant background load from security software, so
 | `assethub.kafka.serialization` | `schema-registry` | `plain` writes bare Protobuf without Schema Registry |
 | `assethub.kafka.producer.*` | linger 5 ms, batch 64 KB, lz4 | Tunable producer settings; `acks=all` and idempotence are fixed |
 
-**Observability.** Actuator and Prometheus: ATU Proxy on port 8082 (`atu_forwarded_total`, `atu_deadlettered_total`, `atu_inflight`, `atu_ack_latency_seconds`, `atu_stream_restarts_total`, plus the Kafka consumer metrics); Asset Hub Proxy on port 8080 (`ingest.messages.received`, `ingest.acks` by status, `ingest.inflight`, `ingest.ack.latency`, plus the Kafka producer metrics such as batch size and compression rate). Alert on: health DOWN, rising `atu_stream_restarts_total`, any growth of `atu-data.dlq`, and consumer lag on `atu-data`.
+**Observability.** Actuator and Prometheus: ATU Proxy on port 8082 (`atu_forwarded_total`, `atu_deadlettered_total`, `atu_inflight`, `atu_ack_latency_seconds`, `atu_stream_restarts_total`, plus the Kafka consumer metrics); Asset Hub Proxy on port 8080 (`ingest.messages.received`, `ingest.acks` by status, `ingest.inflight`, `ingest.ack.latency`, plus the Kafka producer metrics such as batch size and compression rate). Alert on: health DOWN, rising `atu_stream_restarts_total`, any growth of `atu-data.dlq`, and consumer lag on `atu-data`. Why lag matters and how to read it: [page 04, section 5](best-practices/04-high-throughput-kafka-consuming.md#5-staying-caught-up-lag); the producer metrics worth watching: [page 03, section 6](best-practices/03-high-throughput-kafka-producing.md#6-measure-with-the-producer-metrics). Cluster-level alarms on MSK: [page 05, section 6](best-practices/05-msk-production-setup-3-brokers.md#6-monitoring-and-alarms).
 
-**Topics** (created through Jikkou, see `infra/`): `atu-data` and `ingest-events` with 3 partitions, replication factor 3, `min.insync.replicas=2`, 2 hours retention; `atu-data.dlq` with 1 partition and 7 days retention.
+**Topics** (created through Jikkou, see `infra/`): `atu-data` and `ingest-events` with 3 partitions, replication factor 3, `min.insync.replicas=2`, 2 hours retention; `atu-data.dlq` with 1 partition and 7 days retention. The settings every topic must state are on [page 01](best-practices/01-reliable-kafka-producing.md#topic-settings-must). If the target cluster runs on Amazon MSK, [page 06](best-practices/06-creating-kafka-topics-on-msk.md) describes the ways to create topics there and [page 05](best-practices/05-msk-production-setup-3-brokers.md) the cluster configuration that goes with them.
 
-**Scaling.** Vertical first: the drain test showed the bridge is limited by CPU, not by data volume (about 6 MB/s of values at the sustainable rate). Horizontal: more ATU Proxy instances in the same consumer group, at most one per source partition; to go beyond that, add source partitions. The Asset Hub Proxy is a single instance today.
+**Scaling.** Vertical first: the drain test showed the bridge is limited by CPU, not by data volume (about 6 MB/s of values at the sustainable rate). Horizontal: more ATU Proxy instances in the same consumer group, at most one per source partition; to go beyond that, add source partitions. Every time an instance joins or leaves the group, partitions are handed over: each instance gives up the partitions it loses, waits up to `atu.drain-timeout` (10 s) for their Acks, commits and closes their streams, and the new owner reads on from the committed offset. Records that were not acknowledged in time are sent again (duplicates, see section 6). The code sets no partition assignor, so Kafka's default applies, which is expected to revoke all partitions of the group on each join or leave, not only the moved ones, so every instance pauses briefly (not checked or measured here). The Asset Hub Proxy is a single instance today; what failover and several instances need is in [section 9](#9-asset-hub-proxy-failover-and-several-instances). Sizing a three-broker MSK cluster for the load and for the loss of one broker: [page 05, section 5](best-practices/05-msk-production-setup-3-brokers.md#5-sizing-a-3-broker-cluster).
 
-## 9. Testing
+## 9. Asset Hub Proxy: failover and several instances
+
+Today one Asset Hub Proxy instance serves all streams. There are two different reasons to change that: the instance must come back by itself after a failure (failover), or one instance is not enough (capacity, or no gap at all while it restarts). They need different measures. Nothing in this section has been run on Kubernetes or with more than one instance. (The ATU Proxy side already scales through its consumer group, see section 8.)
+
+### 9.1 Failover only: one instance, restarted by Kubernetes
+
+If failover is the only need, one instance that Kubernetes restarts is enough, and the design already copes with it. While the instance is away, every stream of the ATU Proxy restarts with backoff (100 ms doubling to 30 s) and resends its open records in order. The open records keep the offsets from being committed, and each partition pauses at the in-flight cap. Nothing is lost, and a few records can arrive twice (the row "gRPC stream breaks or the Asset Hub Proxy restarts" in section 6). The ATU Proxy's health turns DOWN only after 2 minutes without progress, so a restart that is shorter than that raises no alarm. With one producer running at a time, the ordering problem of section 9.4 does not arise, and the work of section 9.3 is not needed.
+
+What has to be set up:
+
+| Setting | Why |
+|---|---|
+| Never two pods at the same time: `strategy: Recreate` for a Deployment, or a StatefulSet with one replica | A rolling update, or a node failure with a pod stuck in `Terminating`, can briefly run an old and a new pod together, which is two producers again (section 9.4). A StatefulSet starts the replacement only when the old pod cannot still be running, but after a node failure it recovers more slowly, because Kubernetes first has to declare the node dead (minutes by default) |
+| `atu.target.address` set to a Kubernetes Service name (a normal ClusterIP Service, not a headless one) | The Service keeps its address when the pod changes, so the ATU Proxy does not need new configuration |
+| Readiness probe on `/actuator/health`, management port 8080 | Traffic and the ATU Proxy's reconnects only reach a pod that is ready |
+| `terminationGracePeriodSeconds` above `assethub.drain-timeout` (15 s) | A pod that is stopped on purpose can still send its pending Acks |
+
+How long the recovery takes is not known. A restarted Spring Boot pod needs several seconds to start. The gRPC channel also has its own connection backoff on top of the ATU Proxy's 30 s, which by default can grow to about 120 s (gRPC's documented default, not checked in this code base), so after a long outage the ATU Proxy may take longer than 30 s to reconnect. A test that kills the pod under load and measures the time until records flow again, with a loss check, settles this. If that time is acceptable, nothing below is needed.
+
+### 9.2 Several instances at the same time: what already works
+
+- **No state in the service.** It does not de-duplicate (ADR 0004), so instances share nothing. Each instance has its own idempotent producer, and nothing in `application.yml` or `AssetHubProxyProperties` is tied to one instance.
+- **Shutdown.** A draining instance rejects new streams with `UNAVAILABLE` (start of `ingest()` in `AssetHubProxyGrpcService`). The ATU Proxy restarts the stream with backoff and reconnects, to another instance if one is behind the address.
+- **In-flight limits.** Both limits are per stream (section 5.4), so more instances do not change them.
+
+### 9.3 The ATU Proxy has to spread its streams over the instances
+
+`AtuProxy` builds a single channel with `ManagedChannelBuilder.forTarget(address).usePlaintext().build()`, and every `PartitionStream` shares it. One channel is one HTTP/2 connection, so a plain connection-level (L4) load balancer sends all three streams to the same instance. With a DNS name that returns several addresses, gRPC's default policy uses the first address only. Two ways to spread the streams:
+
+| Option | What it takes |
+|---|---|
+| Client-side balancing | A `dns:///` target that returns all instance addresses and `defaultLoadBalancingPolicy("round_robin")` on the channel: a change in the ATU Proxy |
+| gRPC-aware (L7) proxy in front | Balances per stream, no change in the ATU Proxy; needs a proxy that understands gRPC over HTTP/2 |
+
+Neither option has been tried.
+
+### 9.4 Order can break when a stream moves to another instance
+
+The per-asset order on the target (decision 3) relies on one producer. After a stream restart, the resent records go through the same producer, after the older ones, so the last record seen for an asset should be the newest one.
+
+With several instances the new stream can land on a different instance, while the old instance may still have records of the broken stream queued for Kafka. Two producers then write the same asset key to the same target partition, and Kafka orders records only within one producer. A stale copy of an older record can arrive after a newer record of the same asset. Consumers that upsert by asset and index are not affected, as section 6 says. A consumer that keeps the last value it sees, without comparing the index, can end on an old value.
+
+This follows from the design and has not been tested. It has to be decided before several instances run, and the decision belongs in an ADR. The options are to require consumers to compare the index, or to route each source partition to the same instance every time (sticky routing, which needs the L7 proxy of section 9.3 or equivalent).
+
+### 9.5 Operations
+
+- **Metrics:** scrape each instance on its own. The metric names carry no instance name, so the scrape's `instance` label tells them apart.
+- **Health check:** the load balancer should use `/actuator/health` on the management port (8080).
+- **Configuration:** all instances need the same `assethub.*` settings, in particular the topic mapping and the serialization mode.
+- **Load tests:** all figures in section 7 are for one instance and have to be repeated behind the balancer.
+
+### 9.6 Before going live with several instances
+
+- [ ] The ATU Proxy spreads its streams over the instances (section 9.3).
+- [ ] The ordering decision of section 9.4 is taken and recorded.
+- [ ] A test stops one instance under load: no record is lost, and the order of duplicates is checked.
+- [ ] The drain and latency tests are repeated behind the balancer.
+- [ ] Dashboards and alerts show each instance separately.
+
+## 10. Testing
 
 | Level | What | Where |
 |---|---|---|
@@ -408,18 +506,18 @@ Caveats: the laptop ran with constant background load from security software, so
 | Integration | Per-message Ack after Kafka, Kafka failure, graceful shutdown, broker outage, plain serialization | `AssetHubProxyIT`, `KafkaFailureIT`, `GracefulShutdownIT`, `BrokerOutageIT`, `PlainSerializationIT` |
 | Load | Closed-loop ceiling, open-loop sustainable rate, ATU drain (`atu-drain`), end-to-end latency (`atu-latency`), each with a loss check by message id | `asset-hub-proxy-loadtest` |
 
-## 10. Risks and open points
+## 11. Risks and open points
 
 | Risk or open point | Impact | Mitigation or next step |
 |---|---|---|
 | At-least-once, not exactly-once | Duplicates after crashes and stream resets | Consumers de-duplicate on `message-id`; exactly-once is out of scope |
-| One Asset Hub Proxy instance | Single point of failure for the write path; the ATU Proxy retries, so an outage delays but does not lose data | A load-balanced Asset Hub Proxy is out of scope for now; the stream restart logic already tolerates reconnects |
-| No TLS or authentication on gRPC or Kafka | Not production-ready outside a trusted network | Out of scope; the Kafka consumer and producer settings are pass-through maps |
+| One Asset Hub Proxy instance | Single point of failure for the write path; the ATU Proxy retries, so an outage delays but does not lose data | A load-balanced Asset Hub Proxy is out of scope for now; the stream restart logic already tolerates reconnects. What it would need: [section 9](#9-asset-hub-proxy-failover-and-several-instances) |
+| No TLS or authentication on gRPC or Kafka | Not production-ready outside a trusted network | Out of scope; the Kafka consumer and producer settings are pass-through maps. For MSK, the security baseline is [page 05, section 7](best-practices/05-msk-production-setup-3-brokers.md#7-security-baseline-needs-review) |
 | JSON schema evolution on the source | An unknown or changed field can send records to the dead-letter topic | The mapper ignores unknown fields and requires `assetUuid`, `idx`, `value`, `timestamp`; schema evolution is out of scope |
-| Performance measured on a laptop and on two machines in one availability zone | The absolute figures will move on production hardware and network | Repeat the drain, latency and ingest tests on a production-like setup |
+| Performance measured on a laptop and on two machines in one availability zone | The absolute figures will move on production hardware and network | Repeat the drain, latency and ingest tests on a production-like setup; [page 05, section 9](best-practices/05-msk-production-setup-3-brokers.md#9-prove-it-works-before-go-live) lists the tests to run on MSK before go-live |
 | Unlimited retries | A long target outage stalls the source partitions | Health DOWN after 2 minutes; retention on the Source topic (2 h in the test setup) must exceed the longest outage you want to survive |
 
-## 11. Decision log
+## 12. Decision log
 
 | # | Decision | Guarantee | Trade-off | ADR |
 |---|---|---|---|---|
@@ -429,4 +527,4 @@ Caveats: the laptop ran with constant background load from security software, so
 | 4 | In-flight cap with manual flow control, plus Kafka batching | 12 times the throughput of unbatched sends; back-pressure | Memory per stream, a few ms linger | [0005](adr/0005-grpc-manual-flow-control-for-backpressure.md) |
 | 5 | Retry recoverable failures forever, dead-letter the unrecoverable | Nothing dropped, bad data cannot block | Outages stall partitions; someone watches the dead-letter topic | [0006](adr/0006-atu-proxy-commits-after-ack.md) |
 
-Further reading: [ATU Proxy design](atu-proxy-design.md), [Asset Hub Proxy design](grpc-to-kafka-design.md), [flow diagrams](grpc-kafka-flow.md), [glossary](../GLOSSARY.md).
+Further reading: [Kafka best practices for developers](best-practices/01-reliable-kafka-producing.md) (pages 01 to 06), [ATU Proxy design](atu-proxy-design.md), [Asset Hub Proxy design](grpc-to-kafka-design.md), [flow diagrams](grpc-kafka-flow.md), [glossary](../GLOSSARY.md).

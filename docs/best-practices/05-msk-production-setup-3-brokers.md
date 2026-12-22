@@ -24,11 +24,11 @@ With 3 brokers, replication factor 3 and `min.insync.replicas=2`, every partitio
 | Consequence | Why it matters |
 |---|---|
 | **One broker down, writes continue** | The in-sync set drops from 3 to 2, which still meets `min.insync.replicas=2`. This is what rolling patches and a single failure look like. |
-| **Two brokers down, writes are rejected** | Producers get `NotEnoughReplicas`. That is the intended behaviour (page 01, section 2), but it means a second problem during maintenance causes a write outage. Do not combine planned work with a known fault. |
-| **A failed broker has nowhere to re-replicate to** | In a larger cluster, Kafka-side tooling can move replicas to a spare broker. With exactly 3 brokers and RF 3, the cluster runs at 2 replicas until the broker returns or MSK replaces it. Do not plan changes in that window. |
-| **Every broker takes in all the write traffic** | Each broker stores a copy of every partition. For one third of the partitions it is the leader and receives the producer data directly; for the other two thirds it is a follower and receives the same data from the other brokers. So the incoming data volume of each broker equals the total producer volume. Three brokers give you resilience, not extra write capacity. For more capacity, use a bigger broker size, or add brokers and move partitions onto them (with RF 3 on 6 brokers, each broker holds half of the data). |
-| **The partition limit is a cluster limit** | AWS recommends a maximum number of partitions per broker (for example 1,000 on `m7g.large`) and counts leader and follower replicas alike. With RF 3 on 3 brokers, every broker holds a replica of every partition, so that per-broker maximum is also the maximum for all topics together: about 1,000 partitions in the whole cluster on `m7g.large`, not 1,000 per broker on top of each other (section 5). |
-| **Losing one broker moves its leader work to two** | Each surviving broker still receives and stores all the data, as before. What grows is the work a broker does as leader: it now leads 1/2 of the partitions instead of 1/3, so it handles 50 % more producer requests and consumer reads. Replication traffic to followers shrinks (one follower per partition instead of two). Overall CPU therefore rises by less than 50 %, depending on the mix of work. AWS recommends staying under 60 % to keep headroom (section 5). |
+| **Two brokers down, writes are rejected** | Producers get `NotEnoughReplicas` (intended, page 01, section 2), so a second problem during maintenance means a write outage. Do not combine planned work with a known fault. |
+| **A failed broker has nowhere to re-replicate to** | With exactly 3 brokers and RF 3 there is no spare broker, so the cluster runs at 2 replicas until the broker returns or MSK replaces it. Do not plan changes in that window. |
+| **Every broker takes in all the write traffic** | Each broker holds every partition: it receives producer data directly for the third it leads, and the same data from the other brokers for the rest. Incoming volume per broker therefore equals the total producer volume, so three brokers give resilience, not write capacity. For more capacity use a bigger broker size, or add brokers and move partitions (with RF 3 on 6 brokers each holds half of the data). |
+| **The partition limit is a cluster limit** | AWS's recommended maximum of partitions per broker (for example 1,000 on `m7g.large`) counts leader and follower replicas. With RF 3 on 3 brokers every broker holds every partition, so that figure is the maximum for all topics together (section 5). |
+| **Losing one broker moves leader work to two** | Survivors still receive and store all the data. What grows is leader work: each now leads 1/2 of the partitions instead of 1/3, so 50 % more producer requests and consumer reads, while replication traffic to followers shrinks. Overall CPU rises by less than 50 % (section 5). |
 
 One broker per Availability Zone also means that the loss of a whole zone looks like a single broker failure to the cluster, and the cluster stays writable.
 
@@ -36,17 +36,7 @@ One broker per Availability Zone also means that the loss of a whole zone looks 
 
 **Decision (2026-12-21):** our cluster uses **MSK Provisioned Standard brokers**.
 
-With Standard brokers **we** configure and monitor the settings that make the guarantees hold. The key ones are the ones where the defaults are not enough:
-
-| Topic | Standard broker default | Our consequence |
-|---|---|---|
-| Replication factor | Default 3 for 3-AZ clusters, but only for automatically created topics. | Set it **per topic**, at creation (section 4). |
-| `min.insync.replicas` | Default 2 for 3-AZ clusters. | Set it explicitly in the cluster configuration and per topic. |
-| `unclean.leader.election.enable` | Default **true** (false only if tiered storage is enabled). | **Change it** in the cluster configuration and per topic (section 3). |
-| Storage | You choose the size per broker and manage growth. | Size it, alarm at 85 %, set a maximum for auto-scaling (section 5). |
-| Sizing | By instance size, partitions and disk. | AWS sizing spreadsheet plus our own load test (section 5). |
-
-Standard brokers allow a custom MSK configuration and tiered storage (optional).
+With Standard brokers **we** configure and monitor the settings that make the guarantees hold, because the defaults are not enough: the replication-factor default applies only to automatically created topics (set it per topic, section 4), `min.insync.replicas` should be set explicitly, and `unclean.leader.election.enable` defaults to **true** and must be changed (section 3). We also choose the storage size and manage its growth, and size by instance size, partitions and disk (AWS sizing spreadsheet plus our own load test, section 5). Standard brokers allow a custom MSK configuration and tiered storage (optional).
 
 AWS also offers **Express brokers**, which fix replication factor 3, `min.insync.replicas=2` and unclean leader election off, and size by throughput per broker. We do not use them; we will revisit this decision only if the operating effort of Standard brokers becomes a problem.
 
@@ -56,15 +46,15 @@ AWS also offers **Express brokers**, which fix replication factor 3, `min.insync
 
 What the AWS documentation says, and what follows:
 
-| Fact (AWS)                                                                                                                                                                                                                                                                                                                                                              | Consequence for us                                                                                                                                                                                                                                                  |
-| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| MSK supports 4.2.x since 2026-07-15 on Standard and Express brokers, in all regions where MSK is offered. Kafka 4.0 and later no longer use ZooKeeper, so a 4.x cluster is a KRaft cluster.                                                                                                                                                                             | No ZooKeeper to operate, secure or monitor. KRaft controllers are included at no extra cost and MSK manages them. *(check: the exact version string to use in the API or CloudFormation for 4.2.)*                                                                  |
-| AWS marks **3.9.x as "Recommended"**, the last version supporting both ZooKeeper and KRaft, with extended support for at least two years from its release. 4.2.x is not marked as recommended. **AWS does not say why** on the pages we read; it only advises using the recommended version for new clusters and says an out-of-support cluster is auto-upgraded to it. | We choose the newest version on purpose. *(check: ask the AWS account team why 3.9.x is the recommended version.)* The price is that it is the youngest: read the 4.1 and 4.2 release notes, and run the tests in section 9 on the exact version before production. |
-| A cluster on a version past its **end-of-support date is upgraded automatically** to the recommended version, at any time, without notice. Newly created clusters on versions with a published end date are phased out. AWS also says versions get about 12 months of community support.                                                                                | Plan a version upgrade at least once a year. Track the end-of-support dates in the supported-versions table; as of today 4.2.x has none published.                                                                                                                  |
-| **Version downgrades are not supported.**                                                                                                                                                                                                                                                                                                                               | Upgrade a pre-production cluster first, and never upgrade production before the clients have been tested against the new version.                                                                                                                                   |
-| Kafka 4.0 requires Java 17 for brokers and tools.                                                                                                                                                                                                                                                                                                                       | Admin tools run from a client machine need Java 17 or later. All applications will have to use Java 17 as well.                                                                                                                                                     |
-| Brokers per cluster: 60 with KRaft (30 with ZooKeeper). The partitions-per-broker figures are the same on both.                                                                                                                                                                                                                                                         | More room for scaling out later (section 8).                                                                                                                                                                                                                        |
-| Kafka 4.0 made the new consumer rebalance protocol generally available, and 4.1 enables Eligible Leader Replicas (ELR) by default.                                                                                                                                                                                                                                      | Clients can use `group.protocol=consumer` (page 02, section 10). ELR improves the correctness of leader election; it does not replace `min.insync.replicas` and `unclean.leader.election.enable=false`.                                                             |
+| Fact (AWS) | Consequence for us |
+|---|---|
+| MSK supports 4.2.x since 2026-07-15 on Standard and Express brokers. Kafka 4.0 and later no longer use ZooKeeper, so a 4.x cluster is a KRaft cluster. | No ZooKeeper to operate. KRaft controllers are included at no extra cost and managed by MSK. *(check: the exact version string for the API or CloudFormation.)* |
+| AWS marks **3.9.x as "Recommended"** (the last version with ZooKeeper and KRaft, extended support for at least two years). 4.2.x is not marked. **AWS does not say why** on the pages we read. | We choose the newest version on purpose. *(check: ask the AWS account team why 3.9.x is recommended.)* It is the youngest: read the 4.1 and 4.2 release notes and run the tests in section 9 on the exact version. |
+| A cluster past its **end-of-support date is upgraded automatically** to the recommended version, at any time, without notice; new clusters on such versions are phased out. Versions get about 12 months of community support. | Plan an upgrade at least yearly and track end-of-support dates; 4.2.x has none published yet. |
+| **Downgrades are not supported.** | Upgrade pre-production first; upgrade production only after the clients are tested. |
+| Kafka 4.0 requires Java 17 for brokers and tools. | Admin tools and all applications need Java 17 or later. |
+| KRaft allows 60 brokers per cluster (ZooKeeper 30); partitions per broker are the same. | More room to scale out (section 8). |
+| Kafka 4.0 made the new consumer rebalance protocol generally available; 4.1 enables Eligible Leader Replicas (ELR) by default. | Clients can use `group.protocol=consumer`. ELR does not replace `min.insync.replicas` and `unclean.leader.election.enable=false`. |
 
 ## 3. Cluster configuration (Standard brokers)
 
@@ -85,20 +75,20 @@ Also recommended by AWS: set `num.recovery.threads.per.data.dir` to the number o
 
 **Notes:**
 
-- **The cluster configuration is a default, not a guarantee.** A topic can override `min.insync.replicas`, and the replication factor is fixed per topic when it is created. Section 4 is how you make the standard stick.
-- Applying a changed configuration to a running cluster can restart brokers one at a time. Do it outside peak hours and watch the metrics in section 6. *(check: confirm in the AWS documentation for the Kafka version we run, and whether `unclean.leader.election.enable` applies without a restart.)*
+- **The cluster configuration is a default, not a guarantee.** A topic can override `min.insync.replicas`, and the replication factor is fixed per topic at creation. Section 4 makes the standard stick.
+- Applying a changed configuration can restart brokers one at a time: do it outside peak hours and watch section 6. *(check: confirm in the AWS documentation for our version, and whether `unclean.leader.election.enable` applies without a restart.)*
 - Do not set `allow.everyone.if.no.acl.found=false` before the ACLs for all clients exist; otherwise your own applications lose access.
-- The defaults in the table are from the AWS default-configuration page, which is not tied to one Kafka version. After creating the cluster, **read the effective values** (for example with `kafka-configs.sh --describe --all --entity-type brokers`) and confirm that `min.insync.replicas`, `unclean.leader.election.enable` and `auto.create.topics.enable` are what the table says for 4.2.x.
+- The defaults above come from the AWS default-configuration page, which is not tied to one Kafka version. After creating the cluster, **read the effective values** (for example `kafka-configs.sh --describe --all --entity-type brokers`) and confirm `min.insync.replicas`, `unclean.leader.election.enable` and `auto.create.topics.enable` for 4.2.x.
 
 ### Optional: tiered storage for long retention
 
 **Decision (2026-12-21):** we will not configure tiered storage for now as we plan for data retention of a week.
 
-Tiered storage does not change the durability rules it changes **where old data lives and what it costs**. AWS describes it as a low-cost storage tier: data stays on the brokers' disks until the local retention limit, then MSK moves it to the cheaper tier, which you do not provision. Reading old data works through the normal Kafka APIs.
+Tiered storage does not change the durability rules; it changes **where old data lives and what it costs**. Data stays on the brokers' disks until the local retention limit, then MSK moves it to a cheaper tier that you do not provision. Old data is read through the normal Kafka APIs.
 
 **When it makes sense**
 
-- You need **long retention** (weeks, months or more, for example to replay or reprocess history), and keeping it on broker disks would be expensive. With RF 3 on 3 brokers each broker's disk holds all retained data (section 5), so long retention multiplies disk cost by three. AWS says tiered data does not need replication across broker disks, and that partitions rebalance faster.
+- You need **long retention** (weeks or more, for example to replay history) and broker disks would be expensive: with RF 3 on 3 brokers each disk holds all retained data (section 5), so the cost triples. Tiered data is not replicated across broker disks, and partitions rebalance faster.
 - You want a **longer safety buffer** for consumers that fall far behind.
 
 **When to skip it:** retention of a few days is enough. The cluster stays simpler, and none of the constraints below apply.
@@ -126,7 +116,7 @@ Because the cluster default only covers topics that do not say otherwise, enforc
 - **Every topic states** `replication.factor=3`, `min.insync.replicas=2`, `unclean.leader.election.enable=false`, the partition count, and the retention (`retention.ms` or `retention.bytes`).
 - **Choose the partition count** from page 04 (consumer parallelism) and from the cluster limit in section 5. You cannot reduce it later.
 - **Check existing topics.** Run `kafka-topics.sh --bootstrap-server <brokers> --describe` and verify replication factor, ISR and configuration of each topic; a topic with RF 1 or `min.insync.replicas=1` silently breaks the guarantee for its users.
-- **Retention costs disk.** Consuming does not delete data; only the retention time or size removes it. Choose retention per topic, and note that with RF 3 each retained byte is stored three times.
+- **Retention costs disk.** Consuming does not delete data; only retention does. Choose it per topic, and note that with RF 3 each retained byte is stored three times.
 
 **How to create topics on MSK** (the options, requirements, IAM permissions and rules for changing or deleting topics) is described on [page 06: Creating Kafka topics on MSK](06-creating-kafka-topics-on-msk.md).
 
@@ -144,9 +134,9 @@ Start from the AWS sizing and pricing spreadsheet and the load test of our own w
 
 **Decision (2026-12-21):** we will use the `m7g.large` family and size for our brokers.
 
-With 3 brokers and RF 3 every broker holds every partition, so **the total number of partitions in the cluster, across all topics, should stay below the figure for your broker size**. On `m7g.large`, that is about 1,000 partitions in total, for example 100 topics with 10 partitions. 
+With 3 brokers and RF 3 every broker holds every partition, so **the total number of partitions across all topics should stay below the figure for your broker size**: about 1,000 in total on `m7g.large`, for example 100 topics with 10 partitions.
 
-**CPU.** AWS strongly recommends keeping `CPU User + CPU System` under 60 % so the cluster can absorb a broker failure, patching or a rolling update. If this is exceeded, AWS's first option is to move to the next larger broker size. With 3 brokers, losing one makes each survivor lead half of the partitions instead of a third, so the leader-side work (producer requests, consumer reads) grows by 50 % while the replication and disk work stays about the same (figure 2; our reasoning, not a measurement). The overall CPU increase is therefore below 50 %, and by how much depends on your workload. Treat 60 % as a ceiling for the steady state, size so that normal peak load stays clearly below it, and **measure the real increase in the broker-reboot test** (section 9). While a returning broker catches up, expect extra load as well.
+**CPU.** AWS strongly recommends keeping `CPU User + CPU System` under 60 % so the cluster can absorb a broker failure, patching or a rolling update; if exceeded, its first option is the next larger broker size. When one of three brokers is lost, only the leader-side work of the survivors grows (producer requests and consumer reads, +50 %; replication and disk work stay about the same, figure 2; our reasoning, not a measurement), so overall CPU rises by less than 50 %, depending on the workload. Treat 60 % as a steady-state ceiling, size so that normal peak load stays clearly below it, and **measure the real increase in the broker-reboot test** (section 9). A returning broker catching up adds load as well.
 
 ![Table of the work a surviving broker does when one of three brokers fails: data received and written unchanged, leader work up by half, replication to followers down by a quarter](diagrams/05-broker-load-after-failure.png)
 
@@ -158,11 +148,11 @@ With 3 brokers and RF 3 every broker holds every partition, so **the total numbe
 - MSK storage auto-scaling grows the volume on a target utilization; AWS notes that a scaling action can happen only once every 6 hours and that **storage cannot be reduced**. Start with a right-sized volume, and set a maximum so a runaway topic does not grow your bill without limit.
 - With RF 3 on 3 brokers, the disk of **each** broker holds the full retained data set, so the needed volume per broker is the retained data size plus headroom, not a third of it.
 
-**Network and throughput.** Plan the producer ingress and the consumer egress per broker from the sizing spreadsheet. Each broker receives all producer data (as leader or follower), which makes inbound network per broker roughly equal to the total ingress; consumers add outbound traffic on top of replication.
+**Network.** Plan producer ingress and consumer egress per broker from the sizing spreadsheet. Inbound network per broker is roughly the total ingress (each broker receives all producer data), and consumers add outbound traffic on top of replication.
 
 ## 6. Monitoring and alarms
 
-MSK sends metrics to CloudWatch once per minute, and the **monitoring level** of the cluster decides how many. There are four levels, each adding to the previous one: `DEFAULT`, `PER_BROKER`, `PER_TOPIC_PER_BROKER` and `PER_TOPIC_PER_PARTITION`. `DEFAULT` is free and covers every alarm in the table below, including the consumer lag metrics; the higher levels add more detail per broker, topic or partition and are charged by CloudWatch. Start with `DEFAULT` and raise the level only when you need that detail, for example to find out which topic produces the load. Also send broker logs to CloudWatch Logs or S3. If you scrape with Prometheus, AWS recommends an interval of 60 seconds or more, because lower intervals can cause high CPU on the cluster.
+MSK sends metrics to CloudWatch once per minute; the **monitoring level** decides how many. The four levels, each adding to the previous, are `DEFAULT`, `PER_BROKER`, `PER_TOPIC_PER_BROKER` and `PER_TOPIC_PER_PARTITION`. `DEFAULT` is free and covers every alarm below, including consumer lag; the higher levels add detail per broker, topic or partition and are charged by CloudWatch, so raise the level only when you need it (for example to find which topic causes the load). Also send broker logs to CloudWatch Logs or S3. If you scrape with Prometheus, use an interval of 60 seconds or more (AWS: lower intervals can cause high CPU).
 
 | Alarm | Threshold | Meaning |
 |---|---|---|
@@ -182,35 +172,34 @@ Also monitor the client side (for producers `record-error-rate`, `record-retry-r
 ## 7. Security baseline (needs review)
 
 - **Network:** place the brokers in private subnets, one per Availability Zone, and allow client access only through security groups. Do not expose the cluster to the internet unless there is a documented need. *(check: our network design, VPC connectivity to the clients.)*
-- **Encryption in transit:** AWS says MSK allows TLS-only client traffic by default and encrypts traffic between brokers by default; it uses TLS 1.2 by default, and TLS 1.3 on provisioned clusters through a security policy. Keep **TLS only** and do not allow plaintext. AWS notes this costs some CPU and a few milliseconds.
+- **Encryption in transit:** MSK allows TLS-only client traffic and encrypts broker traffic by default (TLS 1.2; TLS 1.3 on provisioned clusters through a security policy). Keep **TLS only**, no plaintext; AWS notes it costs some CPU and a few milliseconds.
 - **Encryption at rest:** always on. Use a customer-managed KMS key if our rules require control of the key; otherwise MSK creates an AWS-managed key.
 - **Authentication and authorization:** every client authenticates; MSK supports IAM access control, SASL/SCRAM, and mutual TLS. Use one deliberately and combine it with ACLs or IAM policies per topic and consumer group. *(check: which method we standardise on. It also determines the connection quota above.)*
-- **Certificates:** AWS renews the MSK certificates automatically (every 13 months). For standard brokers the cluster is in `MAINTENANCE` state during the renewal and you cannot run update operations; producing and consuming continue.
+- **Certificates:** AWS renews them automatically (every 13 months). On standard brokers the cluster is in `MAINTENANCE` state during renewal, so update operations are blocked; producing and consuming continue.
 - **Secrets:** never put passwords in application configuration files; use Secrets Manager. (The sample files under `infra/security` in this repository carry development passwords for the local test stack; they are not for production.)
 
 ## 8. Operations and failure behaviour
 
-- **Rolling updates:** for broker size changes, version upgrades and patching, MSK takes one broker offline at a time and moves partition leadership to the others. A broker size update typically takes 10 to 15 minutes per broker (AWS). During that time ISR is 2 and writes continue; clients see leader changes and retry. This is exactly what the retry and timeout settings on page 01, section 2 are for.
+- **Rolling updates:** for size changes, version upgrades and patching, MSK takes one broker offline at a time and moves leadership to the others (a size update typically takes 10 to 15 minutes per broker, AWS). ISR is 2 meanwhile and writes continue; clients see leader changes and retry, which is what the retry and timeout settings on page 01, section 2 are for.
 - **Never start planned work while a broker is already down.** With 3 brokers and `min.insync.replicas=2`, a second broker offline stops all writes (section 1).
-- **Scaling out:** add brokers in multiples of the zone count (3 more brokers keeps one per zone), then move partitions with `kafka-reassign-partitions.sh`; AWS recommends no more than 10 partitions per reassignment call. This adds replication load, so do not do it above about 70 % CPU. Option 2 in the AWS CPU guidance (add brokers and add partitions to unkeyed topics) causes less load. Cruise Control helps keep load balanced.
+- **Scaling out:** add brokers in multiples of the zone count (3 more keeps one per zone), then move partitions with `kafka-reassign-partitions.sh` (AWS: at most 10 partitions per call). This adds replication load, so not above about 70 % CPU. AWS's option 2 (add brokers and add partitions to unkeyed topics) causes less load. Cruise Control helps balance load.
 - **Zone failure:** one broker per zone means a zone loss equals one broker down. The cluster keeps accepting writes (our reasoning from sections 1 and 2).
 - **Region failure:** a single cluster is a single region. If we need cross-region recovery, AWS offers MSK Replicator. *(check: our recovery time and recovery point requirements.)*
 - **Kafka is not a backup.** Retention removes data and a deleted topic is gone. Keep the source of truth, or a copy, somewhere else if the data cannot be recreated.
-- **Version upgrades:** upgrades are rolling (one broker at a time) and cannot be undone. Test on a pre-production cluster, upgrade the clients first if the release notes require it, and apply the version-upgrade best practices from AWS. *(check: read the AWS page on version-upgrade best practices; it was not read for this page.)*
+- **Version upgrades:** rolling and irreversible. Test on pre-production, upgrade clients first if the release notes require it, and follow the AWS version-upgrade best practices. *(check: that AWS page was not read for this page.)*
 
 ## 9. Prove it works before go-live
 
 We need to test the following scenarios, in a pre-production cluster of the same shape:
 
-| Test                                                                               | Expected result                                                                                                                                                                                                                                                                                |
-| ---------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Reboot one broker** (MSK console or API) while the load test runs                | Producers see retries but no errors that reach the application; no acknowledged record is lost; all consumers continue. `UnderReplicatedPartitions` rises and falls back to 0. **Record the CPU of the two surviving brokers**: this is the real value for the headroom question in section 5. |
-| **Rolling broker size change or patch** under load                                 | Same as above, for every broker in turn. AWS recommends exactly this: test client configurations while brokers restart under peak load.                                                                                                                                                        |
-| **Two brokers unavailable** (for example by blocking traffic with security groups) | Producers get `NotEnoughReplicas` errors that your application handles (report to the caller, dead-letter store); nothing is acknowledged. `UnderMinIsrPartitionCount` alarm fires. After recovery, no acknowledged record is missing.                                                                      |
-| **Fill a topic** to see the disk alarm and the storage scaling react               | Alarm at 85 %, storage scales if configured.                                                                                                                                                                                                                                                   |
-| **Consumer restart and rebalance** during failover                                 | No loss; duplicates are handled.                                                                                                                                                                                                                                                               |
-| **Reset a consumer group to `earliest` on a large topic**                          | CPU and lag stay within limits.                                                                                                                                                                                                                                                                |
-
+| Test | Expected result |
+|---|---|
+| **Reboot one broker** (MSK console or API) while the load test runs | Producers see retries but no errors that reach the application; no acknowledged record is lost; consumers continue. `UnderReplicatedPartitions` rises and falls back to 0. **Record the CPU of the two surviving brokers**: this is the real value for the headroom question in section 5. |
+| **Rolling broker size change or patch** under load | Same as above, for every broker in turn. AWS recommends exactly this: test client configurations while brokers restart under peak load. |
+| **Two brokers unavailable** (for example by blocking traffic with security groups) | Producers get `NotEnoughReplicas` errors that your application handles (report to the caller, dead-letter store); nothing is acknowledged. The `UnderMinIsrPartitionCount` alarm fires. After recovery, no acknowledged record is missing. |
+| **Fill a topic** to see the disk alarm and the storage scaling react | Alarm at 85 %, storage scales if configured. |
+| **Consumer restart and rebalance** during failover | No loss; duplicates are handled. |
+| **Reset a consumer group to `earliest`** on a large topic | CPU and lag stay within limits. |
 
 ## 10. Go-live checklist
 
@@ -239,6 +228,3 @@ We need to test the following scenarios, in a pre-production cluster of the same
 **Proof**
 - [ ] Broker reboot, rolling update and two-brokers-down tests passed (section 9).
 - [ ] A named owner for alarms, patch windows and capacity.
-
-
-
